@@ -17,10 +17,14 @@ npm install
 npm run dev
 ```
 
+Lancez cette commande **à la racine** : elle démarre la base, l'API, puis le site. Attendez la ligne `[web] ✓ Ready`.
+
 - Boutique : http://localhost:3000
 - Administration : http://localhost:3000/admin (`admin@dabakh.local` / `dabakh-admin`, en développement seulement)
 
 Au premier démarrage, la base est créée avec 23 produits de démonstration. **Prix, stocks et descriptions sont des exemples.** Pour repartir de zéro, arrêtez le serveur et supprimez `.data/`.
+
+**Erreur « L’API ne répond pas » ou `ECONNREFUSED ...:4000` :** l'API est arrêtée. Vérifiez que `npm run dev` est lancé à la racine et non dans `apps/web`, puis cherchez la première erreur dans les lignes `[db]` et `[api]`. Causes fréquentes : port 4000 ou 5433 déjà utilisé, ou `DATABASE_URL` incorrecte dans `apps/api/.env`.
 
 Tests de l'API (pendant que `npm run dev` tourne, sur une base de développement : ils y laissent des commandes de test) :
 

@@ -4,7 +4,8 @@
   "workspaces": ["apps/*"],
   "engines": { "node": ">=22" },
   "scripts": {
-    "dev": "concurrently -k -n db,api,web -c yellow,green,cyan \"npm run db\" \"npm run dev -w api\" \"npm run dev -w web\"",
+    "dev": "concurrently -k -n db,api,web -c yellow,green,cyan \"npm run db\" \"npm run dev -w api\" \"npm run dev:web\"",
+    "dev:web": "node scripts/wait-api.mjs && npm run dev -w web",
     "db": "node scripts/dev-db.mjs",
     "build": "npm run build -w api && npm run build -w web",
     "typecheck": "npm run typecheck -w api && npm run typecheck -w web",

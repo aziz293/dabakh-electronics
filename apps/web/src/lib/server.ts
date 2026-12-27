@@ -7,7 +7,9 @@ const API = process.env.API_URL ?? 'http://localhost:4000';
 
 /** Appel de l'API depuis le serveur Next.js. Renvoie null pour une ressource absente ou une requête invalide. */
 export async function api<T>(path: string, init?: RequestInit): Promise<T | null> {
-  const response = await fetch(`${API}/api${path}`, { cache: 'no-store', ...init });
+  const response = await fetch(`${API}/api${path}`, { cache: 'no-store', ...init }).catch((cause: Error) => {
+    throw new Error(`L’API ne répond pas sur ${API}. Lancez « npm run dev » à la racine du projet et vérifiez les lignes [db] et [api] du terminal.`, { cause });
+  });
   if ([400, 404].includes(response.status)) return null;
   if (!response.ok) throw new Error(`API ${response.status} : ${path}`);
   return response.json();
