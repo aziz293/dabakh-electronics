@@ -1,0 +1,47 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-forest: #06382a;
+  --color-green: #0a5c46;
+  --color-leaf: #2f8a6d;
+  --color-sun: #ffb914;
+  --color-sun-soft: #ffcf4b;
+  --color-ink: #1e2a26;
+  --color-muted: #5a6963;
+  --color-line: #d8e2dd;
+  --color-mist: #eef4f1;
+  --color-alert: #b3261e;
+  --font-display: 'Outfit Variable', system-ui, sans-serif;
+  --font-sans: 'Hanken Grotesk Variable', system-ui, sans-serif;
+  --breakpoint-xs: 26rem;
+}
+
+@layer base {
+  html { scroll-behavior: smooth; scrollbar-gutter: stable; }
+  body { @apply bg-white font-sans text-ink antialiased; }
+  h1, h2, h3 { @apply font-display font-semibold tracking-tight text-balance; }
+  :focus-visible { outline: 3px solid var(--color-sun); outline-offset: 2px; }
+  ::selection { background: var(--color-sun-soft); color: var(--color-forest); }
+  button:not(:disabled), summary, label:has(input) { cursor: pointer; }
+}
+
+@layer components {
+  .wrap { @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8; }
+  .btn, .btn-sun, .btn-green, .btn-line { @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-6 font-display font-medium whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50; }
+  .btn-sun { @apply bg-sun text-forest hover:bg-sun-soft; }
+  .btn-green { @apply bg-green text-white hover:bg-forest; }
+  .btn-line { @apply border border-line bg-white text-ink hover:border-green hover:text-green; }
+  .field { @apply min-h-12 w-full rounded-xl border border-line bg-white px-4 py-2.5 text-base placeholder:text-muted/70 focus:border-green focus:outline-none focus-visible:ring-2 focus-visible:ring-green/25; }
+  .link { @apply font-medium text-green underline decoration-green/30 underline-offset-4 hover:decoration-green; }
+}
+
+/* Allumage des écrans : signature visuelle de la marque. */
+@keyframes power-on { from { opacity: 0 } 40% { opacity: 0.15 } 55% { opacity: 0.05 } to { opacity: 1 } }
+@keyframes rise { from { opacity: 0; transform: translateY(14px) } }
+.power-on .screen { animation: power-on 0.9s 0.15s ease-out both; }
+.rise { animation: rise 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, ::before, ::after { animation: none !important; transition: none !important; }
+}

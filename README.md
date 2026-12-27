@@ -1,1 +1,54 @@
-# dabakh-electronics
+# Dabakh Electronics
+
+Boutique en ligne de téléphones, ordinateurs, appareils et accessoires électroniques.
+
+- `apps/web` : boutique et administration (Next.js, Tailwind CSS)
+- `apps/api` : API (NestJS, TypeORM, PostgreSQL)
+
+## Démarrer
+
+Il faut Node.js 22 ou plus. PostgreSQL est fourni pour le développement : rien d'autre à installer.
+
+```bash
+npm install
+```
+
+```bash
+npm run dev
+```
+
+- Boutique : http://localhost:3000
+- Administration : http://localhost:3000/admin (`admin@dabakh.local` / `dabakh-admin`, en développement seulement)
+
+Au premier démarrage, la base est créée avec 23 produits de démonstration. **Prix, stocks et descriptions sont des exemples.** Pour repartir de zéro, arrêtez le serveur et supprimez `.data/`.
+
+Tests de l'API (pendant que `npm run dev` tourne, sur une base de développement : ils y laissent des commandes de test) :
+
+```bash
+npm test
+```
+
+## Personnaliser
+
+| Quoi | Où |
+| --- | --- |
+| Produits, prix, photos, stocks, commandes | `/admin` |
+| Zones et tarifs de livraison | `apps/api/src/orders/delivery.ts` |
+| Téléphone, WhatsApp, e-mail, adresse | `apps/web/.env.local` (modèle : `.env.example`) |
+| Catégories de départ | `apps/api/src/seed/demo-data.ts`, avant le premier démarrage |
+| Couleurs et polices | `apps/web/src/app/globals.css` |
+
+## Mettre en production
+
+1. Prévoir une base PostgreSQL et un disque persistant pour les photos (`UPLOAD_DIR`).
+2. Renseigner les variables de `apps/api/.env.example` et `NODE_ENV=production`. L'API refuse de démarrer si `DATABASE_URL`, `JWT_SECRET`, `ADMIN_EMAIL` ou `ADMIN_PASSWORD` manque. Les migrations s'appliquent au démarrage.
+3. Renseigner les variables de `apps/web/.env.example` **avant** `npm run build` : `API_URL` et les `NEXT_PUBLIC_*` sont lues au build.
+4. `npm run build`, puis `npm start -w api` et `npm start -w web`.
+5. Servir le site en HTTPS (la session ne fonctionne pas sans) derrière un reverse proxy qui remplace l'en-tête `X-Forwarded-For`. Ne pas exposer l'API directement.
+
+Après un changement d'entité : `npm run migration:generate -w api -- src/migrations/Nom`, puis exporter le fichier dans `src/migrations/index.ts`.
+
+## Pas encore inclus
+
+- Paiement en ligne : Wave et Orange Money sont des choix de règlement **à la livraison**. Le paiement en ligne demande un compte marchand et ses clés d'API.
+- E-mails ou SMS de confirmation, et réinitialisation du mot de passe.

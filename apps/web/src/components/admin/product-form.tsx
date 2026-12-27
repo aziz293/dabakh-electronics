@@ -1,0 +1,113 @@
+'use client';
+
+import { ImagePlus, Plus, X } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { useState } from 'react';
+import { request } from '@/lib/client';
+import type { Category, Product } from '@/lib/types';
+import { Field, FormError } from '../field';
+
+export function ProductForm({ product, categories }: { product?: Product; categories: Category[] }) {
+  const router = useRouter();
+  const [images, setImages] = useState(product?.images ?? []);
+  const [specs, setSpecs] = useState(() => (product?.specs ?? [{ label: '', value: '' }]).map((spec, key) => ({ ...spec, key })));
+  const [busy, setBusy] = useState('');
+  const [error, setError] = useState('');
+
+  const done = () => { router.push('/admin/produits'); router.refresh(); };
+
+  async function upload(files: FileList | null) {
+    if (!files?.length) return;
+    setBusy('photo');
+    setError('');
+    try {
+      for (const file of [...files].slice(0, 8 - images.length)) {
+        const body = new FormData();
+        body.append('file', file);
+        const { url } = await request<{ url: string }>('/admin/uploads', { method: 'POST', body });
+        setImages((current) => [...current, url]);
+      }
+    } catch (cause) { setError((cause as Error).message); }
+    setBusy('');
+  }
+
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    const text = (name: string) => String(data.get(name) ?? '');
+    setBusy('save');
+    setError('');
+    try {
+      await request(product ? `/admin/products/${product.id}` : '/admin/products', {
+        method: product ? 'PUT' : 'POST',
+        body: {
+          name: text('name'), brand: text('brand'), description: text('description'), categoryId: text('categoryId'), color: text('color'),
+          price: Number(text('price')), oldPrice: text('oldPrice') ? Number(text('oldPrice')) : null, stock: Number(text('stock')),
+          featured: data.has('featured'), active: data.has('active'), images,
+          specs: specs.filter(({ label, value }) => label.trim() && value.trim()).map(({ label, value }) => ({ label, value })),
+        },
+      });
+      done();
+    } catch (cause) { setError((cause as Error).message); setBusy(''); }
+  }
+
+  async function remove() {
+    if (!product || !window.confirm(`Supprimer définitivement « ${product.name} » ? Pour le retirer temporairement, décochez plutôt « En ligne ».`)) return;
+    setBusy('delete');
+    try { await request(`/admin/products/${product.id}`, { method: 'DELETE' }); done(); } catch (cause) { setError((cause as Error).message); setBusy(''); }
+  }
+
+  return (
+    <form onSubmit={submit} className="space-y-10">
+      <fieldset>
+        <legend className="mb-1 font-display text-xl font-semibold">Photos</legend>
+        <p className="mb-4 text-muted">JPG, PNG ou WebP, 5 Mo maximum. La première photo est l’image principale. Sans photo, une illustration est affichée.</p>
+        <div className="flex flex-wrap gap-3">
+          {images.map((image, i) => (
+            <div key={image} className="relative size-28 rounded-xl border border-line">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={image} alt={`Photo ${i + 1}`} className="size-full rounded-xl object-contain" />
+              <button type="button" onClick={() => setImages(images.filter((other) => other !== image))} aria-label={`Retirer la photo ${i + 1}`} className="absolute -top-2 -right-2 grid size-8 place-items-center rounded-full bg-forest text-white hover:bg-alert"><X className="size-4" /></button>
+            </div>
+          ))}
+          {images.length < 8 && <label className="grid size-28 place-items-center rounded-xl border-2 border-dashed border-line text-center text-sm text-muted hover:border-green hover:text-green has-focus-visible:border-green"><span><ImagePlus className="mx-auto mb-1 size-6" aria-hidden />{busy === 'photo' ? 'Envoi…' : 'Ajouter'}</span><input type="file" accept="image/jpeg,image/png,image/webp" multiple className="sr-only" disabled={!!busy} onChange={(event) => { upload(event.target.files); event.target.value = ''; }} /></label>}
+        </div>
+      </fieldset>
+      <fieldset className="grid gap-4 sm:grid-cols-2">
+        <legend className="mb-4 font-display text-xl font-semibold">Informations</legend>
+        <Field label="Nom" name="name" defaultValue={product?.name} required minLength={2} maxLength={140} className="sm:col-span-2" />
+        <Field label="Marque" name="brand" defaultValue={product?.brand} required maxLength={60} />
+        <label><span className="mb-1.5 block font-medium">Catégorie</span><select name="categoryId" defaultValue={product?.category.id ?? ''} required className="field"><option value="" disabled>Choisir…</option>{categories.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}</select></label>
+        <label className="sm:col-span-2"><span className="mb-1.5 block font-medium">Description</span><textarea name="description" defaultValue={product?.description} required rows={5} maxLength={5000} className="field" /></label>
+      </fieldset>
+      <fieldset className="grid gap-4 sm:grid-cols-3">
+        <legend className="mb-4 font-display text-xl font-semibold">Prix et stock</legend>
+        <Field label="Prix (F CFA)" name="price" type="number" min={1} step={1} defaultValue={product?.price} required />
+        <Field label="Ancien prix" name="oldPrice" type="number" min={1} step={1} defaultValue={product?.oldPrice ?? ''} hint="À remplir pour une promotion." />
+        <Field label="Stock" name="stock" type="number" min={0} step={1} defaultValue={product?.stock ?? 0} required />
+      </fieldset>
+      <fieldset>
+        <legend className="mb-4 font-display text-xl font-semibold">Caractéristiques</legend>
+        <div className="space-y-3">
+          {specs.map((spec) => (
+            <div key={spec.key} className="grid grid-cols-[1fr_1.5fr_auto] gap-2">
+              {(['label', 'value'] as const).map((field) => <input key={field} className="field" value={spec[field]} maxLength={field === 'label' ? 60 : 200} aria-label={field === 'label' ? 'Caractéristique' : 'Valeur'} placeholder={field === 'label' ? 'Écran' : '6,1 pouces'} onChange={(event) => setSpecs(specs.map((other) => (other.key === spec.key ? { ...other, [field]: event.target.value } : other)))} />)}
+              <button type="button" onClick={() => setSpecs(specs.filter((other) => other.key !== spec.key))} aria-label="Retirer cette ligne" className="grid size-12 place-items-center rounded-full text-muted hover:bg-mist hover:text-alert"><X className="size-5" /></button>
+            </div>
+          ))}
+        </div>
+        <button type="button" onClick={() => setSpecs([...specs, { label: '', value: '', key: Math.max(0, ...specs.map(({ key }) => key)) + 1 }])} className="btn-line mt-3"><Plus className="size-4" aria-hidden />Ajouter une ligne</button>
+      </fieldset>
+      <fieldset className="space-y-2">
+        <legend className="mb-3 font-display text-xl font-semibold">Affichage</legend>
+        <label className="flex min-h-10 items-center gap-3"><input type="checkbox" name="active" defaultChecked={product?.active ?? true} className="size-5 accent-green" />En ligne</label>
+        <label className="flex min-h-10 items-center gap-3"><input type="checkbox" name="featured" defaultChecked={product?.featured} className="size-5 accent-green" />Mis en avant sur l’accueil</label>
+        <label className="flex min-h-10 items-center gap-3"><input type="color" name="color" defaultValue={product?.color ?? '#0A5C46'} className="h-9 w-14 rounded border border-line" />Couleur de l’illustration</label>
+      </fieldset>
+      <div>
+        <FormError message={error} />
+        <div className="mt-4 flex flex-wrap gap-3"><button type="submit" disabled={!!busy} className="btn-green">{busy === 'save' ? 'Enregistrement…' : 'Enregistrer'}</button>{product && <button type="button" onClick={remove} disabled={!!busy} className="btn-line hover:border-alert! hover:text-alert!">Supprimer</button>}</div>
+      </div>
+    </form>
+  );
+}
