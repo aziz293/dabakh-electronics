@@ -3,7 +3,7 @@ dist
 .next
 .env
 .env.local
-.data
-uploads
+/.data/
+/apps/api/uploads/
 *.tsbuildinfo
 next-env.d.ts
