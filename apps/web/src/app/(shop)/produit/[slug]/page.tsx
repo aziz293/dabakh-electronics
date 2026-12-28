@@ -6,6 +6,7 @@ import { cache } from 'react';
 import { AddToCart } from '@/components/add-to-cart';
 import { Gallery } from '@/components/gallery';
 import { ProductGrid } from '@/components/product-card';
+import { WhatsAppButton } from '@/components/whatsapp-button';
 import { discount, money } from '@/lib/format';
 import { api } from '@/lib/server';
 import { site } from '@/lib/site';
@@ -25,7 +26,7 @@ export default async function ProductDetail({ params }: Props) {
   const [found, zones] = await Promise.all([load((await params).slug), api<Zone[]>('/delivery-zones')]);
   if (!found) notFound();
   const { product, related } = found;
-  const cheapest = Math.min(...(zones ?? []).map(({ fee }) => fee));
+  const cheapest = Math.min(...(zones ?? []).filter(({ pickup }) => !pickup).map(({ fee }) => fee));
   const jsonLd = {
     '@context': 'https://schema.org', '@type': 'Product', name: product.name, description: product.description, brand: { '@type': 'Brand', name: product.brand },
     image: product.images.map((image) => new URL(image, site.url).href),
@@ -50,9 +51,10 @@ export default async function ProductDetail({ params }: Props) {
           <p className="mt-6 max-w-prose text-lg leading-relaxed whitespace-pre-line text-ink/85">{product.description}</p>
           {product.stock > 0 && <p className={`mt-6 mb-3 font-medium ${product.stock <= 3 ? 'text-alert' : 'text-green'}`}>{product.stock <= 3 ? `Plus que ${product.stock} en stock` : 'En stock'}</p>}
           <div className={product.stock ? '' : 'mt-6'}><AddToCart product={{ id: product.id, name: product.name, stock: product.stock }} /></div>
+          <WhatsAppButton text={`Bonjour ${site.name}, j’ai une question sur : ${product.name}\n${site.url}/produit/${product.slug}`} label="Poser une question sur WhatsApp" className="btn-line mt-3 w-full" />
           <ul className="mt-7 space-y-3 border-t border-line pt-6">
             {Number.isFinite(cheapest) && <li className="flex gap-3"><Truck className="size-5.5 shrink-0 text-green" aria-hidden /><span>Livraison à partir de {money(cheapest)}. <Link href="/livraison" className="link">Voir les tarifs</Link></span></li>}
-            <li className="flex gap-3"><Wallet className="size-5.5 shrink-0 text-green" aria-hidden />Paiement à la livraison : espèces, Wave ou Orange Money</li>
+            <li className="flex gap-3"><Wallet className="size-5.5 shrink-0 text-green" aria-hidden />Paiement d’avance par Wave ou Orange Money, ou sur place au retrait</li>
           </ul>
         </div>
       </div>

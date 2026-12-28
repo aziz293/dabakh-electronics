@@ -12,4 +12,8 @@ export const STATUS: Record<OrderStatus, string> = {
   pending: 'Reçue', confirmed: 'Confirmée', shipped: 'En livraison', delivered: 'Livrée', cancelled: 'Annulée',
 };
 
-export const PAYMENT: Record<PaymentMethod, string> = { cash: 'Espèces', wave: 'Wave', orange_money: 'Orange Money' };
+export const statusLabel = (status: OrderStatus, pickup: boolean) => (pickup && { shipped: 'Prête', delivered: 'Retirée' }[status as string]) || STATUS[status];
+
+export const fee = (amount: number) => (amount ? money(amount) : 'Gratuit');
+
+export const PAYMENT: Record<PaymentMethod, string> = { on_site: 'Sur place', wave: 'Wave', orange_money: 'Orange Money' };

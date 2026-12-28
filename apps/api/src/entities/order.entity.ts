@@ -4,7 +4,7 @@ import { User } from './user.entity.js';
 
 export const ORDER_STATUSES = ['pending', 'confirmed', 'shipped', 'delivered', 'cancelled'] as const;
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
-export const PAYMENT_METHODS = ['cash', 'wave', 'orange_money'] as const;
+export const PAYMENT_METHODS = ['on_site', 'wave', 'orange_money'] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 
 @Entity('orders')
@@ -18,6 +18,7 @@ export class Order {
   @Column('text', { nullable: true }) note: string | null;
   @Column('varchar') paymentMethod: PaymentMethod;
   @Index() @Column('varchar', { default: 'pending' }) status: OrderStatus;
+  @Column('timestamptz', { nullable: true }) paidAt: Date | null;
   @Column('int') subtotal: number;
   @Column('int') deliveryFee: number;
   @Column('int') total: number;

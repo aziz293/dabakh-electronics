@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { money } from '@/lib/format';
+import { WhatsAppButton } from '@/components/whatsapp-button';
+import { fee } from '@/lib/format';
 import { api } from '@/lib/server';
 import type { Zone } from '@/lib/types';
 
@@ -14,11 +15,12 @@ export default async function DeliveryPage() {
       <h2 className="mt-10 mb-3 text-2xl">Tarifs et délais</h2>
       <table className="w-full text-left">
         <thead className="text-base text-muted"><tr className="border-b border-line"><th className="py-2 font-normal">Zone</th><th className="py-2 font-normal">Délai</th><th className="py-2 text-right font-normal">Tarif</th></tr></thead>
-        <tbody>{zones.map((zone) => <tr key={zone.id} className="border-b border-line"><td className="py-3 pr-3 font-medium">{zone.name}</td><td className="py-3 pr-3">{zone.delay}</td><td className="py-3 text-right whitespace-nowrap">{money(zone.fee)}</td></tr>)}</tbody>
+        <tbody>{zones.map((zone) => <tr key={zone.id} className="border-b border-line"><td className="py-3 pr-3 font-medium">{zone.name}</td><td className="py-3 pr-3">{zone.delay}</td><td className="py-3 text-right whitespace-nowrap">{fee(zone.fee)}</td></tr>)}</tbody>
       </table>
       <h2 className="mt-12 mb-3 text-2xl">Comment ça se passe</h2>
-      <p>Une fois la commande passée, nous vous appelons pour confirmer l’adresse et l’heure. Vous réglez le livreur en espèces, par Wave ou par Orange Money.</p>
-      <p className="mt-4">Le statut de la livraison est visible à tout moment sur la page <Link href="/suivi" className="link">Suivre ma commande</Link>.</p>
+      <p>Passez votre commande sur le site, puis continuez sur WhatsApp : nous y confirmons la disponibilité et vous envoyons les indications de paiement. Pour une livraison, le paiement se fait d’avance, par Wave ou Orange Money. Si vous retirez votre commande, vous pouvez aussi payer sur place.</p>
+      <p className="mt-4">La livraison part une fois le paiement reçu. Son statut est visible à tout moment sur la page <Link href="/suivi" className="link">Suivre ma commande</Link>.</p>
+      <div className="mt-8"><WhatsAppButton text="Bonjour, j’ai une question sur la livraison." label="Poser une question sur WhatsApp" /></div>
     </div>
   );
 }

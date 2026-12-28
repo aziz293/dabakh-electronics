@@ -3,7 +3,7 @@ import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import { AdminGuard, CurrentUser, SessionGuard, UserGuard } from '../auth/auth.guard.js';
 import type { User } from '../entities/user.entity.js';
 import { DELIVERY_ZONES } from './delivery.js';
-import { CreateOrderDto, OrdersQueryDto, TrackOrderDto, UpdateStatusDto } from './orders.dto.js';
+import { CreateOrderDto, OrdersQueryDto, TrackOrderDto, UpdatePaidDto, UpdateStatusDto } from './orders.dto.js';
 import { OrdersService } from './orders.service.js';
 
 @Controller()
@@ -47,6 +47,10 @@ export class AdminOrdersController {
 
   @Get('orders') list(@Query() query: OrdersQueryDto) {
     return this.orders.list(query);
+  }
+
+  @Patch('orders/:id/paid') setPaid(@Param('id', ParseUUIDPipe) id: string, @Body() { paid }: UpdatePaidDto) {
+    return this.orders.setPaid(id, paid);
   }
 
   @Patch('orders/:id') update(@Param('id', ParseUUIDPipe) id: string, @Body() { status }: UpdateStatusDto) {

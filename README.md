@@ -32,6 +32,10 @@ Tests de l'API (pendant que `npm run dev` tourne, sur une base de développement
 npm test
 ```
 
+## Commandes et paiement
+
+Le client commande sur le site, puis continue sur WhatsApp avec un message prérempli. Livraison : paiement d'avance par Wave ou Orange Money, et la commande ne peut pas partir tant qu'elle n'est pas marquée payée. Retrait : paiement d'avance ou sur place. La bannière montre les produits les plus vendus sur 90 jours (commandes payées), complétés par les produits « Mis en avant ».
+
 ## Personnaliser
 
 | Quoi | Où |
@@ -54,5 +58,5 @@ Après un changement d'entité : `npm run migration:generate -w api -- src/migra
 
 ## Pas encore inclus
 
-- Paiement en ligne : Wave et Orange Money sont des choix de règlement **à la livraison**. Le paiement en ligne demande un compte marchand et ses clés d'API.
+- Paiement en ligne automatique : le client choisit Wave ou Orange Money, l'encaissement se fait par WhatsApp, puis vous marquez la commande « payée » dans `/admin`.
 - E-mails ou SMS de confirmation, et réinitialisation du mot de passe.

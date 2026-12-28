@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository, type SelectQueryBuilder } from 'typeorm';
 import { slugify, withoutAccents } from '../common.js';
 import { Category } from '../entities/category.entity.js';
+import { OrderItem } from '../entities/order.entity.js';
 import { Product } from '../entities/product.entity.js';
 import type { ProductDto, ProductQueryDto } from './catalog.dto.js';
 
@@ -46,6 +47,32 @@ export class CatalogService {
       this.scope(query).select('p.brand', 'name').addSelect('COUNT(*)::int', 'count').groupBy('p.brand').orderBy('p.brand').getRawMany<{ name: string; count: number }>(),
     ]);
     return { items, total, page, pages: Math.max(1, Math.ceil(total / limit)), brands };
+  }
+
+  /** Produits en stock les plus vendus sur 90 jours (commandes payées), complétés par la sélection de l'accueil. */
+  async best(limit = 6) {
+    const { entities, raw } = await this.products
+      .createQueryBuilder('p')
+      .innerJoinAndSelect('p.category', 'c')
+      .leftJoin(
+        (sub) =>
+          sub
+            .select('i."productId"', 'id')
+            .addSelect('SUM(i.quantity)', 'sold')
+            .from(OrderItem, 'i')
+            .innerJoin('i.order', 'o')
+            .where(`o."paidAt" IS NOT NULL AND o.status <> 'cancelled' AND o."createdAt" > now() - interval '90 days'`)
+            .groupBy('i."productId"'),
+        's',
+        's.id = p.id',
+      )
+      .addSelect('COALESCE(s.sold, 0)::int', 'sold')
+      .where('p.active AND p.stock > 0 AND (p.featured OR s.sold > 0)')
+      .orderBy('sold', 'DESC')
+      .addOrderBy('p.createdAt', 'DESC')
+      .limit(limit)
+      .getRawAndEntities<{ sold: number }>();
+    return entities.map((product, i) => ({ ...product, best: raw[i].sold > 0 }));
   }
 
   byIds(ids: string[]) {

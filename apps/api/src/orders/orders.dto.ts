@@ -1,8 +1,8 @@
 import { Transform, Type } from 'class-transformer';
-import { ArrayMaxSize, ArrayMinSize, IsArray, IsIn, IsInt, IsOptional, IsString, IsUUID, Length, Matches, Max, Min, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUUID, Length, Matches, Max, Min, ValidateIf, ValidateNested } from 'class-validator';
 import { PHONE, PHONE_MESSAGE, normalizePhone, trim } from '../common.js';
 import { ORDER_STATUSES, PAYMENT_METHODS, type OrderStatus, type PaymentMethod } from '../entities/order.entity.js';
-import { DELIVERY_ZONES } from './delivery.js';
+import { DELIVERY_ZONES, PICKUP } from './delivery.js';
 
 export class OrderLineDto {
   @IsUUID('4') productId: string;
@@ -15,7 +15,7 @@ export class CreateOrderDto {
   @Transform(trim) @IsString() @Length(2, 80, { message: 'Saisissez votre nom complet.' }) customerName: string;
   @Transform(normalizePhone) @Matches(PHONE, { message: PHONE_MESSAGE }) phone: string;
   @IsIn(DELIVERY_ZONES.map((zone) => zone.id), { message: 'Choisissez une zone de livraison.' }) zone: string;
-  @Transform(trim) @IsString() @Length(5, 250, { message: 'Précisez l’adresse de livraison (quartier, rue, repère).' }) address: string;
+  @ValidateIf((dto: CreateOrderDto) => dto.zone !== PICKUP) @Transform(trim) @IsString() @Length(5, 250, { message: 'Précisez l’adresse de livraison (quartier, rue, repère).' }) address: string;
   @IsOptional() @Transform(trim) @IsString() @Length(0, 500) note?: string;
   @IsIn(PAYMENT_METHODS, { message: 'Choisissez un moyen de paiement.' }) paymentMethod: PaymentMethod;
 }
@@ -27,6 +27,10 @@ export class TrackOrderDto {
 
 export class UpdateStatusDto {
   @IsIn(ORDER_STATUSES) status: OrderStatus;
+}
+
+export class UpdatePaidDto {
+  @IsBoolean() paid: boolean;
 }
 
 export class OrdersQueryDto {

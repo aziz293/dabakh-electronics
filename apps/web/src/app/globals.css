@@ -37,8 +37,10 @@
 
 /* Allumage des écrans : signature visuelle de la marque. */
 @keyframes power-on { from { opacity: 0 } 40% { opacity: 0.15 } 55% { opacity: 0.05 } to { opacity: 1 } }
+@keyframes slide { from { opacity: 0; transform: translateX(45%) scale(0.92) } }
 @keyframes rise { from { opacity: 0; transform: translateY(14px) } }
 .power-on .screen { animation: power-on 0.9s 0.15s ease-out both; }
+.slide { animation: slide 0.55s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
 .rise { animation: rise 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
 
 @media (prefers-reduced-motion: reduce) {

@@ -5,6 +5,7 @@ import { request } from '@/lib/client';
 import type { Order } from '@/lib/types';
 import { Field, FormError } from './field';
 import { OrderView } from './order-view';
+import { WhatsAppButton } from './whatsapp-button';
 
 export function TrackForm() {
   const [order, setOrder] = useState<Order | null>(null);
@@ -31,7 +32,7 @@ export function TrackForm() {
         </div>
         <FormError message={error} />
       </form>
-      <div aria-live="polite" className="mt-10">{order && <OrderView order={order} />}</div>
+      <div aria-live="polite" className="mt-10">{order && <><OrderView order={order} /><div className="mt-5"><WhatsAppButton text={`Bonjour, je vous écris à propos de ma commande ${order.number}.`} label="Écrire sur WhatsApp" /></div></>}</div>
     </>
   );
 }
