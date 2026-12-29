@@ -1,5 +1,5 @@
 import type { MetadataRoute } from 'next';
-import { api, getCategories } from '@/lib/server';
+import { api, getCategories, getPosts } from '@/lib/server';
 import { site } from '@/lib/site';
 import type { ProductPage } from '@/lib/types';
 
@@ -13,5 +13,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     pages = found.pages;
     urls.push(...found.items.map(({ slug }) => `/produit/${slug}`));
   }
+  const posts = await getPosts();
+  if (posts.length) urls.push('/guides', ...posts.map(({ slug }) => `/guides/${slug}`));
   return urls.map((path) => ({ url: site.url + path }));
 }

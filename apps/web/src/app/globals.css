@@ -33,6 +33,16 @@
   .btn-line { @apply border border-line bg-white text-ink hover:border-green hover:text-green; }
   .field { @apply min-h-12 w-full rounded-xl border border-line bg-white px-4 py-2.5 text-base placeholder:text-muted/70 focus:border-green focus:outline-none focus-visible:ring-2 focus-visible:ring-green/25; }
   .link { @apply font-medium text-green underline decoration-green/30 underline-offset-4 hover:decoration-green; }
+  .article { @apply text-lg leading-relaxed; }
+  .article > * + * { @apply mt-5; }
+  .article h2 { @apply mt-11 mb-3 text-2xl sm:text-3xl; }
+  .article h3 { @apply mt-8 text-xl; }
+  .article h2 + * { @apply mt-0; }
+  .article ul, .article ol { @apply space-y-2 pl-6; }
+  .article ul { @apply list-disc marker:text-leaf; }
+  .article ol { @apply list-decimal marker:font-medium marker:text-green; }
+  .article a { @apply font-medium text-green underline decoration-green/30 underline-offset-4 hover:decoration-green; }
+  .article blockquote { @apply rounded-2xl bg-mist px-6 py-4; }
 }
 
 /* Allumage des écrans : signature visuelle de la marque. */

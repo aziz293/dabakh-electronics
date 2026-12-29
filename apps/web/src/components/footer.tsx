@@ -3,7 +3,7 @@ import { site } from '@/lib/site';
 import type { Category } from '@/lib/types';
 import { Logo } from './logo';
 
-export function Footer({ categories }: { categories: Category[] }) {
+export function Footer({ categories, guides }: { categories: Category[]; guides: boolean }) {
   const contact = [
     site.phone && { href: `tel:${site.phone.replace(/\s/g, '')}`, text: site.phone },
     site.whatsapp && { href: `https://wa.me/${site.whatsapp}`, text: 'Écrire sur WhatsApp' },
@@ -25,6 +25,7 @@ export function Footer({ categories }: { categories: Category[] }) {
           <h2 className="mb-2 font-medium">Vos achats</h2>
           <ul>
             <li><Link href="/livraison" className={link}>Livraison et paiement</Link></li>
+            {guides && <li><Link href="/guides" className={link}>Guides</Link></li>}
             <li><Link href="/compte" className={link}>Mon compte</Link></li>
           </ul>
         </nav>

@@ -18,7 +18,7 @@ function SearchForm({ className = '' }: { className?: string }) {
   );
 }
 
-export function Header({ categories, user }: { categories: Category[]; user: User | null }) {
+export function Header({ categories, user, guides }: { categories: Category[]; user: User | null; guides: boolean }) {
   const pathname = usePathname();
   const current = useSearchParams().get('category');
   const { count, ready } = useCart();
@@ -27,6 +27,7 @@ export function Header({ categories, user }: { categories: Category[]; user: Use
   const links = [
     ...categories.map((category) => ({ href: `/boutique?category=${category.slug}`, name: category.name, active: pathname === '/boutique' && current === category.slug })),
     { href: '/boutique?promo=1', name: 'Promotions', active: false },
+    ...(guides ? [{ href: '/guides', name: 'Guides', active: pathname.startsWith('/guides') }] : []),
   ];
 
   return (

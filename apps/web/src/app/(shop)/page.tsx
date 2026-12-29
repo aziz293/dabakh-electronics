@@ -2,9 +2,10 @@ import { ArrowRight } from 'lucide-react';
 import Link from 'next/link';
 import { Device } from '@/components/device';
 import { Hero } from '@/components/hero';
+import { PostCard } from '@/components/post-card';
 import { ProductGrid } from '@/components/product-card';
 import { money } from '@/lib/format';
-import { api, getCategories } from '@/lib/server';
+import { api, getCategories, getPosts } from '@/lib/server';
 import type { ProductPage, Zone } from '@/lib/types';
 
 const CATEGORY_COLOR: Record<string, string> = {
@@ -21,11 +22,12 @@ function Heading({ title, href, more }: { title: string; href: string; more: str
 }
 
 export default async function Home() {
-  const [categories, featured, promos, zones] = await Promise.all([
+  const [categories, featured, promos, zones, posts] = await Promise.all([
     getCategories(),
     api<ProductPage>('/products?featured=1&stock=1&limit=12'),
     api<ProductPage>('/products?promo=1&stock=1&limit=4'),
     api<Zone[]>('/delivery-zones'),
+    getPosts(),
   ]);
   const picks = featured?.items ?? [];
   const shown = new Set(promos?.items.map(({ id }) => id));
@@ -84,6 +86,13 @@ export default async function Home() {
         <section className="wrap pt-20">
           <Heading title="Nos produits vedettes" href="/boutique" more="Toute la boutique" />
           <ProductGrid products={selection} />
+        </section>
+      )}
+
+      {posts.length > 0 && (
+        <section className="wrap pt-20">
+          <Heading title="Bien choisir, bien utiliser" href="/guides" more="Tous les guides" />
+          <div className="grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">{posts.slice(0, 3).map((post) => <PostCard key={post.id} post={post} />)}</div>
         </section>
       )}
     </>

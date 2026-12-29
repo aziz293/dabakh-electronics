@@ -45,6 +45,10 @@ La bannière fait défiler les articles cochés « Produit vedette » et en stoc
 - **Vente hors site :** dans `/admin/commandes`, bouton « Vente hors site ». Elle crée une commande vendue avec son reçu. En cas d'erreur, annulez-la puis ressaisissez-la.
 - **Reçus :** disponibles dès qu'une commande est « vendue ». Coordonnées, NINEA et RCCM dans `apps/api/src/shop.ts`. Toute personne qui a le lien d'un reçu peut l'ouvrir.
 
+## Guides
+
+Dans `/admin/guides`. Cinq premiers guides sont fournis en brouillon : relisez-les, puis publiez-les. Tant qu'aucun guide n'est publié, la rubrique n'apparaît ni dans le menu, ni sur l'accueil.
+
 ## Personnaliser
 
 | Quoi | Où |

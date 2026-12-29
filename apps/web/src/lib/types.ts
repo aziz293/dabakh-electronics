@@ -18,3 +18,8 @@ export interface Order {
   status: OrderStatus; total: number; createdAt: string; soldAt: string | null; inStore: boolean;
   items: { id: string; name: string; unitPrice: number; quantity: number }[];
 }
+export interface PostCard {
+  id: string; slug: string; title: string; summary: string; image: string | null; illustration: string;
+  categorySlug: string | null; publishedAt: string | null; updatedAt: string;
+}
+export interface Post extends PostCard { body: string }

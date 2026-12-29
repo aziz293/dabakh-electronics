@@ -1,7 +1,7 @@
 import 'server-only';
 import { cookies } from 'next/headers';
 import { cache } from 'react';
-import type { Category, User } from './types';
+import type { Category, PostCard, User } from './types';
 
 export const API = process.env.API_URL ?? 'http://localhost:4000';
 
@@ -16,6 +16,9 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T | null
 }
 
 export const getCategories = cache(async () => (await api<Category[]>('/categories')) ?? []);
+
+/** Guides publiés, du plus récent au plus ancien. */
+export const getPosts = cache(async () => (await api<PostCard[]>('/posts')) ?? []);
 
 export const getUser = cache(async () => {
   const cookie = (await cookies()).toString();

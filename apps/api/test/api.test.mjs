@@ -204,3 +204,29 @@ test('vente hors site : reçu immédiat, stock, dates et annulation', () =>
     await call(`/admin/orders/${id}`, { method: 'PATCH', body: { status: 'sold' }, cookie: admin });
     assert.equal((await cancel(id)).status, 400);
   }));
+
+test('guides : un brouillon reste privé, puis se publie et se retire', async () => {
+  const admin = await login();
+  const body = { title: 'Guide de test', summary: 'Un résumé de test.', body: 'Un texte assez long pour être accepté.', image: null, categorySlug: 'telephones', published: false };
+  assert.equal((await call('/admin/posts', { method: 'POST', body })).status, 401);
+  assert.equal((await call('/admin/posts', { method: 'POST', body: { ...body, categorySlug: 'inconnue' }, cookie: admin })).status, 400);
+  const { status, data: post } = await call('/admin/posts', { method: 'POST', body, cookie: admin });
+  assert.equal(status, 201);
+  const save = (extra) => call(`/admin/posts/${post.id}`, { method: 'PUT', body: { ...body, ...extra }, cookie: admin });
+  const listed = async () => (await call('/posts')).data.some(({ id }) => id === post.id);
+  try {
+    assert.equal((await call(`/posts/${post.slug}`)).status, 404);
+    assert.equal(await listed(), false);
+    const first = (await save({ published: true })).data.publishedAt;
+    const again = (await save({ published: true, title: 'Un autre titre' })).data;
+    assert.equal(again.publishedAt, first);
+    assert.equal(again.slug, post.slug);
+    const found = (await call(`/posts/${post.slug}`)).data;
+    assert.ok(found.products.length <= 4 && found.products.every((p) => p.category.slug === 'telephones' && p.stock > 0));
+    assert.equal(await listed(), true);
+    await save({ published: false });
+    assert.equal(await listed(), false);
+  } finally {
+    assert.equal((await call(`/admin/posts/${post.id}`, { method: 'DELETE', cookie: admin })).status, 204);
+  }
+});

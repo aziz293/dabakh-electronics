@@ -1,6 +1,6 @@
 'use client';
 
-import { ClipboardList, LayoutDashboard, Package } from 'lucide-react';
+import { BookOpen, ClipboardList, LayoutDashboard, Package } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
@@ -8,6 +8,7 @@ const links = [
   { href: '/admin', name: 'Vue d’ensemble', icon: LayoutDashboard },
   { href: '/admin/commandes', name: 'Commandes', icon: ClipboardList },
   { href: '/admin/produits', name: 'Produits', icon: Package },
+  { href: '/admin/guides', name: 'Guides', icon: BookOpen },
 ];
 
 export function AdminNav() {
