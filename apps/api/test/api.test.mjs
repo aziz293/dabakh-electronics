@@ -1,6 +1,7 @@
 // Tests de bout en bout contre une API démarrée (API_URL, http://localhost:4000 par défaut).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import sharp from 'sharp';
 
 const base = `${process.env.API_URL ?? 'http://localhost:4000'}/api`;
 let ip = 1;
@@ -134,10 +135,28 @@ test('administration : produit masqué, prix barré et photos', () =>
       form.append('file', new Blob([bytes]), name);
       return call('/admin/uploads', { method: 'POST', body: form, cookie });
     };
-    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0]);
-    assert.match((await upload(png, 'x.png', admin)).data.url, /^\/api\/uploads\/.+\.png$/);
+    // Photo prise téléphone tourné, avec position GPS.
+    const photo = await sharp({ create: { width: 3000, height: 2000, channels: 3, background: '#888' } })
+      .withExif({ IFD0: { Model: 'Appareil secret' }, IFD3: { GPSLatitudeRef: 'N', GPSLatitude: '14/1 41/1 0/1' } }).withMetadata({ orientation: 6 }).jpeg().toBuffer();
+    assert.ok((await sharp(photo).metadata()).orientation === 6 && photo.includes('Appareil secret'));
+    const { url } = (await upload(photo, 'x.png', admin)).data;
+    assert.match(url, /^\/api\/uploads\/.+\.jpg$/);
+    const saved = Buffer.from(await (await fetch(base.replace(/\/api$/, url))).arrayBuffer());
+    const info = await sharp(saved).metadata();
+    assert.deepEqual([info.format, info.width, info.height, info.exif, info.orientation], ['jpeg', 1067, 1600, undefined, undefined]);
+    assert.ok(!saved.includes('Appareil secret'));
+
+    // Fond transparent : blanc, pas noir.
+    const clear = await sharp({ create: { width: 20, height: 20, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).png().toBuffer();
+    const white = await (await fetch(base.replace(/\/api$/, (await upload(clear, 'x.png', admin)).data.url))).arrayBuffer();
+    assert.ok((await sharp(Buffer.from(white)).stats()).channels.every(({ min }) => min > 250));
+
     assert.equal((await upload('<svg onload=alert(1)>', 'x.png', admin)).status, 400);
-    assert.equal((await upload(png, 'x.png')).status, 401);
+    assert.equal((await upload('<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"/>', 'x.png', admin)).status, 400);
+    assert.equal((await upload(photo.subarray(0, 400), 'x.jpg', admin)).status, 400);
+    assert.match((await upload('\0\0\0\x18ftypheic', 'x.jpg', admin)).data.message, /HEIC/);
+    assert.equal((await upload(Buffer.alloc(21 * 1024 * 1024), 'x.jpg', admin)).status, 413);
+    assert.equal((await upload(clear, 'x.png')).status, 401);
   }));
 
 test('fiches techniques : modèle, rubriques et PDF', () =>

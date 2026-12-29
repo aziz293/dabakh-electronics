@@ -42,7 +42,7 @@ export function CartView({ user }: { user: User | null }) {
         <ul className="divide-y divide-line border-y border-line">
           {items.map(({ product, quantity }) => (
             <li key={product.id} className="grid grid-cols-[6rem_1fr] gap-4 py-5 sm:grid-cols-[8rem_1fr] sm:gap-6">
-              <ProductVisual product={product} className="self-start rounded-xl" />
+              <ProductVisual product={product} sizes="150px" className="self-start rounded-xl" />
               <div className="flex min-w-0 flex-col justify-between gap-4">
                 <div className="flex flex-wrap justify-between gap-x-6 gap-y-1">
                   <div><p className="text-sm text-muted">{product.brand}</p><h2 className="text-lg font-medium"><Link href={`/produit/${product.slug}`} className="hover:text-green">{product.name}</Link></h2></div>

@@ -71,7 +71,7 @@ export function ProductForm({ product, categories, templates }: { product?: Prod
     <form onSubmit={submit} className="space-y-10">
       <fieldset>
         <legend className="mb-1 font-display text-xl font-semibold">Photos</legend>
-        <p className="mb-4 text-muted">JPG, PNG ou WebP, 5 Mo maximum. La première photo est l’image principale. Sans photo, une illustration est affichée.</p>
+        <p className="mb-4 text-muted">JPG, PNG ou WebP, 20 Mo maximum. Chaque photo est allégée et sa position GPS retirée. La première photo est l’image principale. Sans photo, une illustration est affichée.</p>
         <div className="flex flex-wrap gap-3">
           {images.map((image, i) => (
             <div key={image} className="relative size-28 rounded-xl border border-line">

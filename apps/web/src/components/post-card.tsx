@@ -1,3 +1,4 @@
+import Image from 'next/image';
 import Link from 'next/link';
 import type { PostCard as Post } from '@/lib/types';
 import { Device } from './device';
@@ -8,10 +9,9 @@ export function PostVisual({ post, className = '' }: { post: Pick<Post, 'slug' |
   // Une couleur stable par guide, pour distinguer ceux qui ont la même illustration.
   const color = COLORS[[...post.slug].reduce((sum, letter) => sum + letter.charCodeAt(0), 0) % COLORS.length];
   return (
-    <div className={`flex items-center justify-center overflow-hidden ${className}`} style={{ background: `color-mix(in oklab, ${color} 22%, #e9f0ec)` }}>
+    <div className={`relative flex items-center justify-center overflow-hidden ${className}`} style={{ background: `color-mix(in oklab, ${color} 22%, #e9f0ec)` }}>
       {post.image
-        // eslint-disable-next-line @next/next/no-img-element
-        ? <img src={post.image} alt="" className="size-full object-cover" />
+        ? <Image src={post.image} alt="" fill sizes="(min-width: 640px) 50vw, 100vw" className="object-cover" />
         : <Device kind={post.illustration} color={color} className="h-full py-[6%]" />}
     </div>
   );
