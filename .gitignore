@@ -7,3 +7,5 @@ dist
 /apps/api/uploads/
 *.tsbuildinfo
 next-env.d.ts
+# Généré par « next dev »
+/apps/web/AGENTS.md
