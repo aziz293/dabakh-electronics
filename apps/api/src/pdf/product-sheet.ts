@@ -25,7 +25,7 @@ export function productSheetPdf(product: Product) {
   sheet.y += sheet.text(product.description, { width: textWidth, gap: 3 }) + 20;
   if (textWidth < width) sheet.y = Math.max(sheet.y, top + 170);
 
-  for (const { title, specs } of specSheet(product.specs, product.category.slug)) {
+  for (const { title, specs } of specSheet(product)) {
     sheet.room(62);
     sheet.y += sheet.text(title, { size: 13, font: 'titre', color: COLORS.green }) + 5;
     sheet.line(COLORS.green);

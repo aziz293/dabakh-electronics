@@ -45,6 +45,10 @@ La bannière fait défiler les articles cochés « Produit vedette » et en stoc
 - **Vente hors site :** dans `/admin/commandes`, bouton « Vente hors site ». Elle crée une commande vendue avec son reçu. En cas d'erreur, annulez-la puis ressaisissez-la.
 - **Reçus :** disponibles dès qu'une commande est « vendue ». Coordonnées, NINEA et RCCM dans `apps/api/src/shop.ts`. Toute personne qui a le lien d'un reçu peut l'ouvrir.
 
+## État et garantie
+
+Chaque produit est neuf, reconditionné ou d'occasion, avec une garantie en mois (0 : sans garantie). Ces deux informations sont figées dans la commande et imprimées sur le reçu, avec la date de fin de garantie.
+
 ## Photos
 
 À l'envoi, chaque photo est redressée, réduite à 1 600 pixels, enregistrée en JPEG et débarrassée de ses métadonnées, dont la position GPS (`apps/api/src/uploads/photo.ts`). Les photos envoyées avant cette version ne sont pas modifiées : retirez-les puis renvoyez-les.

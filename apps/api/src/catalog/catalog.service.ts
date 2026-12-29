@@ -4,6 +4,7 @@ import { In, Repository, type SelectQueryBuilder } from 'typeorm';
 import { slugify, withoutAccents } from '../common.js';
 import { Category } from '../entities/category.entity.js';
 import { Product } from '../entities/product.entity.js';
+import type { Condition } from './condition.js';
 import { specSheet } from './spec-sheets.js';
 import { productSheetPdf } from '../pdf/product-sheet.js';
 import type { ProductDto, ProductQueryDto } from './catalog.dto.js';
@@ -32,6 +33,7 @@ export class CatalogService {
 
     const results = this.scope(query);
     if (query.brand?.length) results.andWhere('p.brand IN (:...brands)', { brands: query.brand });
+    if (query.condition?.length) results.andWhere('p.condition IN (:...conditions)', { conditions: query.condition });
     if (query.min !== undefined) results.andWhere('p.price >= :min', { min: query.min });
     if (query.max !== undefined) results.andWhere('p.price <= :max', { max: query.max });
 
@@ -42,12 +44,13 @@ export class CatalogService {
       name: ['p.name', 'ASC'],
     }[query.sort ?? 'recent'] as [string, 'ASC' | 'DESC'];
 
-    const [[items, total], brands] = await Promise.all([
+    const [[items, total], brands, conditions] = await Promise.all([
       results.orderBy(column, direction).addOrderBy('p.id').skip((page - 1) * limit).take(limit).getManyAndCount(),
       // Les marques proposées ignorent le filtre de marque, pour pouvoir en cocher plusieurs.
       this.scope(query).select('p.brand', 'name').addSelect('COUNT(*)::int', 'count').groupBy('p.brand').orderBy('p.brand').getRawMany<{ name: string; count: number }>(),
+      this.scope(query).andWhere('p.condition IS NOT NULL').select('p.condition', 'name').addSelect('COUNT(*)::int', 'count').groupBy('p.condition').getRawMany<{ name: Condition; count: number }>(),
     ]);
-    return { items, total, page, pages: Math.max(1, Math.ceil(total / limit)), brands };
+    return { items, total, page, pages: Math.max(1, Math.ceil(total / limit)), brands, conditions };
   }
 
   byIds(ids: string[]) {
@@ -65,7 +68,7 @@ export class CatalogService {
       .setParameter('price', product.price)
       .limit(4)
       .getMany();
-    return { product, sheet: specSheet(product.specs, product.category.slug), related };
+    return { product, sheet: specSheet(product), related };
   }
 
   async sheetPdf(slug: string) {
@@ -99,12 +102,12 @@ export class CatalogService {
     await this.products.delete({ id });
   }
 
-  private async apply(product: Product, { categoryId, oldPrice, color, ...fields }: ProductDto) {
+  private async apply(product: Product, { categoryId, oldPrice, color, warrantyMonths, ...fields }: ProductDto) {
     if (oldPrice && oldPrice <= fields.price) throw new BadRequestException('L’ancien prix doit être supérieur au prix de vente.');
     const category = await this.categories.findOneBy({ id: categoryId });
     if (!category) throw new BadRequestException('Catégorie inconnue.');
     const categoryChanged = product.category?.id !== category.id;
-    Object.assign(product, fields, { oldPrice: oldPrice ?? null, category });
+    Object.assign(product, fields, { oldPrice: oldPrice ?? null, warrantyMonths: warrantyMonths ?? null, category });
     if (color) product.color = color;
     if (categoryChanged) product.illustration = category.illustration;
     return this.products.save(product);

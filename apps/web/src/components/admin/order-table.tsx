@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { request } from '@/lib/client';
-import { date, money, STATUS } from '@/lib/format';
+import { date, money, STATUS, termsNote } from '@/lib/format';
 import type { Order, OrderStatus } from '@/lib/types';
 import { chatLink, receiptLink } from '@/lib/whatsapp';
 import { FormError } from '../field';
@@ -39,7 +39,7 @@ export function OrderTable({ orders, empty }: { orders: Order[]; empty: string }
                 {order.note && <p className="break-words whitespace-pre-line">{order.note}</p>}
                 <p className="text-muted">{order.soldAt ? `Vendue le ${date(order.soldAt)}` : date(order.createdAt)}</p>
               </div>
-              <ul>{order.items.map((item) => <li key={item.id}>{item.quantity} × {item.name}</li>)}</ul>
+              <ul>{order.items.map((item) => <li key={item.id}>{item.quantity} × {item.name}<span className="text-muted">{termsNote(item)}</span></li>)}</ul>
             </div>
             <div className="mt-4 flex flex-wrap gap-2">
               {order.phone && <a href={chatLink(order)} target="_blank" rel="noopener noreferrer" className="btn-line min-h-11! px-5!">Écrire sur WhatsApp</a>}

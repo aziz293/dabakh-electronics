@@ -5,7 +5,7 @@ import { ProductGrid } from '@/components/product-card';
 import { api, getCategories } from '@/lib/server';
 import type { ProductPage } from '@/lib/types';
 
-const KEYS = ['q', 'category', 'brand', 'min', 'max', 'promo', 'stock', 'sort', 'page'];
+const KEYS = ['q', 'category', 'brand', 'condition', 'min', 'max', 'promo', 'stock', 'sort', 'page'];
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
 async function heading(searchParams: Props['searchParams']) {
@@ -23,7 +23,7 @@ export default async function Shop({ searchParams }: Props) {
   const raw = await searchParams;
   const params = new URLSearchParams(KEYS.flatMap((key) => (raw[key] ? [[key, String(raw[key])]] : [])));
   const [categories, title, found] = await Promise.all([getCategories(), heading(searchParams), api<ProductPage>(`/products?${params}`)]);
-  const { items, total, page, pages, brands } = found ?? { items: [], total: 0, page: 1, pages: 1, brands: [] };
+  const { items, total, page, pages, brands, conditions } = found ?? { items: [], total: 0, page: 1, pages: 1, brands: [], conditions: [] };
   const pageLink = (n: number) => {
     const next = new URLSearchParams(params);
     next.set('page', String(n));
@@ -34,7 +34,7 @@ export default async function Shop({ searchParams }: Props) {
     <div className="wrap pt-10">
       <h1 className="text-4xl break-words sm:text-5xl">{title}</h1>
       <div className="mt-8 grid gap-8 lg:grid-cols-[15rem_1fr] lg:gap-12">
-        <aside aria-label="Filtres"><Filters categories={categories} brands={brands} /></aside>
+        <aside aria-label="Filtres"><Filters categories={categories} brands={brands} conditions={conditions} /></aside>
         <section aria-label="Produits">
           <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
             <p className="text-muted" aria-live="polite">{total} article{total > 1 ? 's' : ''}</p>

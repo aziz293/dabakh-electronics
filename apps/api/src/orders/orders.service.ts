@@ -29,7 +29,7 @@ export class OrdersService {
       for (const product of products) await takeStock(tx, product, quantities.get(product.id)!, 'Actualisez votre panier.');
 
       const items = products.map((product) =>
-        tx.create(OrderItem, { productId: product.id, name: product.name, unitPrice: product.price, quantity: quantities.get(product.id)! }),
+        tx.create(OrderItem, { productId: product.id, name: product.name, unitPrice: product.price, quantity: quantities.get(product.id)!, condition: product.condition, warrantyMonths: product.warrantyMonths }),
       );
       const total = items.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0);
       const order = await tx.save(
@@ -101,7 +101,7 @@ export class OrdersService {
           total,
           soldAt,
           user: null,
-          items: dto.items.map(({ productId, name, unitPrice, quantity }) => tx.create(OrderItem, { productId: productId ?? null, name, unitPrice, quantity })),
+          items: dto.items.map(({ productId, condition, warrantyMonths, ...line }) => tx.create(OrderItem, { ...line, productId: productId ?? null, condition: condition ?? null, warrantyMonths: warrantyMonths ?? null })),
         }),
       );
       return present(order);
@@ -160,6 +160,6 @@ function present(order: Order) {
   const { user: _user, items, ...fields } = order;
   return {
     ...fields,
-    items: items.map(({ id, name, unitPrice, quantity, productId }) => ({ id, name, unitPrice, quantity, productId })),
+    items: items.map(({ id, name, unitPrice, quantity, productId, condition, warrantyMonths }) => ({ id, name, unitPrice, quantity, productId, condition, warrantyMonths })),
   };
 }

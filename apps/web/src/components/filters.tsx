@@ -3,9 +3,10 @@
 import { SlidersHorizontal } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useOptimistic, useState, useTransition } from 'react';
-import type { Category, ProductPage } from '@/lib/types';
+import { CONDITION } from '@/lib/format';
+import type { Category, Condition, ProductPage } from '@/lib/types';
 
-export function Filters({ categories, brands }: { categories: Category[]; brands: ProductPage['brands'] }) {
+export function Filters({ categories, brands, conditions }: { categories: Category[] } & Pick<ProductPage, 'brands' | 'conditions'>) {
   const router = useRouter();
   // Les cases réagissent tout de suite, sans attendre les résultats.
   const [params, setParams] = useOptimistic<URLSearchParams>(new URLSearchParams(useSearchParams()));
@@ -24,7 +25,8 @@ export function Filters({ categories, brands }: { categories: Category[]; brands
 
   const category = params.get('category') ?? '';
   const selected = params.get('brand')?.split(',') ?? [];
-  const active = ['brand', 'min', 'max', 'promo', 'stock'].filter((key) => params.get(key)).length;
+  const states = params.get('condition')?.split(',') ?? [];
+  const active = ['brand', 'condition', 'min', 'max', 'promo', 'stock'].filter((key) => params.get(key)).length;
   const box = 'size-5 shrink-0 accent-green';
   const row = 'flex min-h-10 items-center gap-3';
 
@@ -49,6 +51,20 @@ export function Filters({ categories, brands }: { categories: Category[]; brands
             ))}
           </fieldset>
         )}
+        {(conditions.length > 1 || states.length > 0) && (
+          <fieldset>
+            <legend className="mb-1 font-display text-lg font-medium">État</legend>
+            {(Object.keys(CONDITION) as Condition[]).map((id) => {
+              const count = conditions.find(({ name }) => name === id)?.count ?? 0;
+              return (count > 0 || states.includes(id)) && (
+                <label key={id} className={row}>
+                  <input type="checkbox" className={box} checked={states.includes(id)} onChange={(event) => set({ condition: (event.target.checked ? [...states, id] : states.filter((state) => state !== id)).join(',') })} />
+                  {CONDITION[id]}<span className="ml-auto text-sm text-muted tabular-nums">{count}</span>
+                </label>
+              );
+            })}
+          </fieldset>
+        )}
         <form
           key={`${params.get('min')}-${params.get('max')}`}
           onSubmit={(event) => {
@@ -71,7 +87,7 @@ export function Filters({ categories, brands }: { categories: Category[]; brands
           <label className={row}><input type="checkbox" className={box} checked={params.get('stock') === '1'} onChange={(e) => set({ stock: e.target.checked ? '1' : '' })} />En stock seulement</label>
           <label className={row}><input type="checkbox" className={box} checked={params.get('promo') === '1'} onChange={(e) => set({ promo: e.target.checked ? '1' : '' })} />En promotion</label>
         </fieldset>
-        {active > 0 && <button type="button" onClick={() => set({ brand: '', min: '', max: '', promo: '', stock: '' })} className="link min-h-11">Effacer les filtres</button>}
+        {active > 0 && <button type="button" onClick={() => set({ brand: '', condition: '', min: '', max: '', promo: '', stock: '' })} className="link min-h-11">Effacer les filtres</button>}
       </div>
     </div>
   );

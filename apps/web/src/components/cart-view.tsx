@@ -2,7 +2,7 @@
 
 import { Trash2 } from 'lucide-react';
 import Link from 'next/link';
-import { money } from '@/lib/format';
+import { money, terms } from '@/lib/format';
 import type { User } from '@/lib/types';
 import { Quantity } from './add-to-cart';
 import { MAX_QUANTITY, useCart, useCartDetails } from './cart';
@@ -45,7 +45,7 @@ export function CartView({ user }: { user: User | null }) {
               <ProductVisual product={product} sizes="150px" className="self-start rounded-xl" />
               <div className="flex min-w-0 flex-col justify-between gap-4">
                 <div className="flex flex-wrap justify-between gap-x-6 gap-y-1">
-                  <div><p className="text-sm text-muted">{product.brand}</p><h2 className="text-lg font-medium"><Link href={`/produit/${product.slug}`} className="hover:text-green">{product.name}</Link></h2></div>
+                  <div><p className="text-sm text-muted">{[product.brand, terms(product)].filter(Boolean).join(', ')}</p><h2 className="text-lg font-medium"><Link href={`/produit/${product.slug}`} className="hover:text-green">{product.name}</Link></h2></div>
                   <p className="font-display text-lg font-semibold">{money(product.price * quantity)}</p>
                 </div>
                 <div className="flex items-center justify-between gap-3">

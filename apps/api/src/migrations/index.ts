@@ -4,3 +4,4 @@ export * from './1798502400000-WhatsappOrders.js';
 export * from './1798588800000-SaleDateAndSheets.js';
 export * from './1798675200000-InStoreSales.js';
 export * from './1798761600000-Posts.js';
+export * from './1798848000000-ConditionAndWarranty.js';

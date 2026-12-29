@@ -6,12 +6,14 @@ import { useState } from 'react';
 import { request } from '@/lib/client';
 import type { Category, Product, SpecTemplates } from '@/lib/types';
 import { Field, FormError } from '../field';
+import { TermsFields, termsBody } from './terms-fields';
 
 export function ProductForm({ product, categories, templates }: { product?: Product; categories: Category[]; templates: SpecTemplates }) {
   const router = useRouter();
   const [images, setImages] = useState(product?.images ?? []);
   const [specs, setSpecs] = useState(() => (product?.specs ?? [{ label: '', value: '' }]).map((spec, key) => ({ ...spec, key })));
   const [categoryId, setCategoryId] = useState(product?.category.id ?? '');
+  const [offer, setOffer] = useState({ condition: product?.condition ?? '', months: String(product?.warrantyMonths ?? '') });
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
 
@@ -52,7 +54,7 @@ export function ProductForm({ product, categories, templates }: { product?: Prod
         method: product ? 'PUT' : 'POST',
         body: {
           name: text('name'), brand: text('brand'), description: text('description'), categoryId: text('categoryId'), color: text('color'),
-          price: Number(text('price')), oldPrice: text('oldPrice') ? Number(text('oldPrice')) : null, stock: Number(text('stock')),
+          price: Number(text('price')), oldPrice: text('oldPrice') ? Number(text('oldPrice')) : null, stock: Number(text('stock')), ...termsBody(offer.condition, offer.months),
           featured: data.has('featured'), active: data.has('active'), images,
           specs: specs.filter(({ label, value }) => label.trim() && value.trim()).map(({ label, value }) => ({ label, value })),
         },
@@ -89,6 +91,11 @@ export function ProductForm({ product, categories, templates }: { product?: Prod
         <Field label="Marque" name="brand" defaultValue={product?.brand} required maxLength={60} />
         <label><span className="mb-1.5 block font-medium">Catégorie</span><select name="categoryId" value={categoryId} onChange={(event) => { setCategoryId(event.target.value); if (!product) fillSheet(event.target.value); }} required className="field"><option value="" disabled>Choisir…</option>{categories.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}</select></label>
         <label className="sm:col-span-2"><span className="mb-1.5 block font-medium">Description</span><textarea name="description" defaultValue={product?.description} required rows={5} maxLength={5000} className="field" /></label>
+      </fieldset>
+      <fieldset className="grid gap-4 sm:grid-cols-2">
+        <legend className="mb-4 font-display text-xl font-semibold">État et garantie</legend>
+        <TermsFields {...offer} onChange={(values) => setOffer({ ...offer, ...values })} required />
+        <p className="text-muted sm:col-span-2">Ces informations sont affichées au client et imprimées sur son reçu. Pour un appareil d’occasion, décrivez les défauts dans la description.</p>
       </fieldset>
       <fieldset className="grid gap-4 sm:grid-cols-3">
         <legend className="mb-4 font-display text-xl font-semibold">Prix et stock</legend>

@@ -9,7 +9,7 @@ import { Gallery } from '@/components/gallery';
 import { ProductGrid } from '@/components/product-card';
 import { SpecSheet } from '@/components/spec-sheet';
 import { WhatsAppButton } from '@/components/whatsapp-button';
-import { discount, money } from '@/lib/format';
+import { CONDITION, discount, money, terms, warranty } from '@/lib/format';
 import { api } from '@/lib/server';
 import { site } from '@/lib/site';
 import type { ProductSheet, Zone } from '@/lib/types';
@@ -21,9 +21,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const found = await load((await params).slug);
   if (!found) return { title: 'Produit introuvable' };
   const { name, description, price, oldPrice, images, slug } = found.product;
-  const summary = `${money(price)}. ${description.length > 130 ? `${description.slice(0, 130).replace(/\s+\S*$/, '')}…` : description}`;
-  // Le paramètre change avec le prix ou la photo : les applications redemandent alors l'image.
-  const version = encodeURIComponent([price, oldPrice ?? '', images[0]?.slice(-12) ?? ''].join('-'));
+  const offer = [money(price), terms(found.product)].filter(Boolean).join(', ');
+  const summary = `${offer}. ${description.length > 130 ? `${description.slice(0, 130).replace(/\s+\S*$/, '')}…` : description}`;
+  // Le paramètre change avec le prix, l'état, la garantie ou la photo : les applications redemandent alors l'image.
+  const version = encodeURIComponent([price, oldPrice ?? '', images[0]?.slice(-12) ?? '', found.product.condition ?? '', found.product.warrantyMonths ?? ''].join('-'));
   return {
     title: name,
     description: summary,
@@ -33,6 +34,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
+const SCHEMA = { new: 'https://schema.org/NewCondition', refurbished: 'https://schema.org/RefurbishedCondition', used: 'https://schema.org/UsedCondition' };
+
 export default async function ProductDetail({ params }: Props) {
   const [found, zones] = await Promise.all([load((await params).slug), api<Zone[]>('/delivery-zones')]);
   if (!found) notFound();
@@ -41,7 +44,7 @@ export default async function ProductDetail({ params }: Props) {
   const jsonLd = {
     '@context': 'https://schema.org', '@type': 'Product', name: product.name, description: product.description, brand: { '@type': 'Brand', name: product.brand },
     image: product.images.map((image) => new URL(image, site.url).href),
-    offers: { '@type': 'Offer', price: product.price, priceCurrency: 'XOF', availability: `https://schema.org/${product.stock ? 'InStock' : 'OutOfStock'}`, url: `${site.url}/produit/${product.slug}` },
+    offers: { '@type': 'Offer', price: product.price, priceCurrency: 'XOF', ...(product.condition && { itemCondition: SCHEMA[product.condition] }), availability: `https://schema.org/${product.stock ? 'InStock' : 'OutOfStock'}`, url: `${site.url}/produit/${product.slug}` },
   };
 
   return (
@@ -59,6 +62,12 @@ export default async function ProductDetail({ params }: Props) {
             <p className="text-3xl font-semibold tracking-tight">{money(product.price)}</p>
             {product.oldPrice && <><s className="text-lg text-muted">{money(product.oldPrice)}</s><span className="rounded-full bg-forest px-2.5 py-0.5 text-sun">−{discount(product.price, product.oldPrice)} %</span></>}
           </div>
+          {(product.condition || product.warrantyMonths !== null) && (
+            <ul className="mt-4 flex flex-wrap gap-2">
+              {product.condition && <li className="rounded-full bg-mist px-4 py-1.5 font-medium text-green">{CONDITION[product.condition]}</li>}
+              {product.warrantyMonths !== null && <li className="rounded-full bg-mist px-4 py-1.5 font-medium text-green">{warranty(product.warrantyMonths)}</li>}
+            </ul>
+          )}
           <p className="mt-6 max-w-prose text-lg leading-relaxed whitespace-pre-line text-ink/85">{product.description}</p>
           {product.stock > 0 && <p className={`mt-6 mb-3 font-medium ${product.stock <= 3 ? 'text-alert' : 'text-green'}`}>{product.stock <= 3 ? `Plus que ${product.stock} en stock` : 'En stock'}</p>}
           <div className={product.stock ? '' : 'mt-6'}><AddToCart product={{ id: product.id, name: product.name, stock: product.stock }} /></div>

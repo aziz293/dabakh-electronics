@@ -1,4 +1,5 @@
-import type { Spec } from '../entities/product.entity.js';
+import { conditionLabel, warrantyLabel } from './condition.js';
+import type { Product, Spec } from '../entities/product.entity.js';
 
 type Template = Record<string, string[]>;
 
@@ -60,8 +61,9 @@ export interface SpecGroup {
 const key = (label: string) => label.trim().toLowerCase().replace(/'/g, '’');
 
 /** Range les caractéristiques d'un produit par rubrique. Les champs hors modèle vont dans « Autres informations ». */
-export function specSheet(specs: Spec[], category: string): SpecGroup[] {
-  const template = SPEC_TEMPLATES[category] ?? {};
+export function specSheet({ specs, category, ...terms }: Pick<Product, 'specs' | 'category' | 'condition' | 'warrantyMonths'>): SpecGroup[] {
+  const template = SPEC_TEMPLATES[category.slug] ?? {};
+  const offer = [{ label: 'État', value: conditionLabel(terms) }, { label: 'Garantie', value: warrantyLabel(terms) }].filter((spec): spec is Spec => !!spec.value);
   const left = new Set(specs);
   const groups = Object.entries(template).map(([title, labels]) => ({
     title,
@@ -71,5 +73,5 @@ export function specSheet(specs: Spec[], category: string): SpecGroup[] {
       return found;
     }),
   }));
-  return [...groups, { title: 'Autres informations', specs: [...left] }].filter((group) => group.specs.length);
+  return [{ title: 'État et garantie', specs: offer }, ...groups, { title: 'Autres informations', specs: [...left] }].filter((group) => group.specs.length);
 }

@@ -1,3 +1,4 @@
+import { conditionLabel, warrantyEnd, warrantyLabel } from '../catalog/condition.js';
 import type { Order } from '../entities/order.entity.js';
 import { shop } from '../shop.js';
 import { COLORS, longDate, money, Sheet } from './document.js';
@@ -35,8 +36,13 @@ export function receiptPdf(order: Order) {
   sheet.line(COLORS.green);
   sheet.y += 9;
   for (const item of order.items) {
-    sheet.room(46);
+    sheet.room(62);
     sheet.y += cells([item.name, String(item.quantity), money(item.unitPrice), money(item.unitPrice * item.quantity)], {}) + 8;
+    const terms = [conditionLabel(item), item.warrantyMonths ? `garantie ${item.warrantyMonths} mois, jusqu’au ${longDate(warrantyEnd(order.soldAt ?? order.createdAt, item.warrantyMonths))}` : warrantyLabel(item)?.toLowerCase()].filter(Boolean).join(', ');
+    if (terms) {
+      sheet.y -= 5;
+      sheet.y += sheet.text(terms.charAt(0).toUpperCase() + terms.slice(1), { size: 9.5, color: COLORS.muted }) + 8;
+    }
     sheet.line();
     sheet.y += 9;
   }

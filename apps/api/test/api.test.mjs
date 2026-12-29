@@ -30,7 +30,7 @@ const customer = { customerName: 'Client Test', phone: '77 123 45 67' };
 async function withProduct(stock, run) {
   const admin = await login();
   const [category] = (await call('/categories')).data;
-  const body = { name: 'Produit de test', brand: 'Test', description: 'Test', price: 10000, oldPrice: null, stock, categoryId: category.id, specs: [], images: [], featured: false, active: true };
+  const body = { name: 'Produit de test', brand: 'Test', description: 'Test', price: 10000, oldPrice: null, stock, condition: 'new', warrantyMonths: null, categoryId: category.id, specs: [], images: [], featured: false, active: true };
   const created = await call('/admin/products', { method: 'POST', body, cookie: admin });
   assert.equal(created.status, 201);
   const readStock = async () => (await call(`/admin/products/${created.data.id}`, { cookie: admin })).data.stock;
@@ -167,7 +167,7 @@ test('fiches techniques : modèle, rubriques et PDF', () =>
     const specs = [{ label: 'Poids', value: '1 kg' }, { label: 'Taille d\'écran', value: '6 pouces' }, { label: 'Emballage', value: 'Carton' }];
     await call(`/admin/products/${product.id}`, { method: 'PUT', cookie: admin, body: { ...body, categoryId: category.id, specs } });
     const { sheet } = (await call(`/products/${product.slug}`)).data;
-    assert.deepEqual(sheet.map((group) => group.title), ['Écran', 'Boîtier', 'Autres informations']);
+    assert.deepEqual(sheet.map((group) => group.title), ['État et garantie', 'Écran', 'Boîtier', 'Autres informations']);
     const pdf = await fetch(`${base}/products/${product.slug}/fiche.pdf`);
     assert.equal(pdf.headers.get('content-type'), 'application/pdf');
     assert.equal(Buffer.from(await pdf.arrayBuffer()).toString('latin1', 0, 5), '%PDF-');
@@ -248,4 +248,34 @@ test('guides : un brouillon reste privé, puis se publie et se retire', async ()
   } finally {
     assert.equal((await call(`/admin/posts/${post.id}`, { method: 'DELETE', cookie: admin })).status, 204);
   }
+});
+
+test('état et garantie : fiche, filtre et reçu figé à la vente', () =>
+  withProduct(2, async ({ admin, product, body }) => {
+    const save = (extra) => call(`/admin/products/${product.id}`, { method: 'PUT', cookie: admin, body: { ...body, ...extra } });
+    assert.equal((await save({ condition: 'cassé' })).status, 400);
+    assert.equal((await save({ condition: undefined })).status, 400);
+    assert.equal((await save({ warrantyMonths: -1 })).status, 400);
+    assert.equal((await save({ condition: 'used', warrantyMonths: 3 })).data.warrantyMonths, 3);
+    const { sheet } = (await call(`/products/${product.slug}`)).data;
+    assert.deepEqual(sheet[0], { title: 'État et garantie', specs: [{ label: 'État', value: 'Occasion' }, { label: 'Garantie', value: '3 mois' }] });
+
+    const search = async (query) => (await call(`/products?q=Produit de test&limit=48${query}`)).data;
+    assert.ok((await search('&condition=used')).items.some(({ id }) => id === product.id));
+    assert.ok(!(await search('&condition=new,refurbished')).items.some(({ id }) => id === product.id));
+    assert.ok((await search('')).conditions.some(({ name }) => name === 'used'));
+    assert.equal((await call('/products?condition=autre')).status, 400);
+
+    const order = (await call('/orders', { method: 'POST', body: { ...customer, items: [{ productId: product.id, quantity: 1 }] } })).data;
+    await save({ condition: 'new', warrantyMonths: 0 });
+    const sold = (await call(`/admin/orders/${order.id}`, { method: 'PATCH', body: { status: 'sold' }, cookie: admin })).data;
+    assert.deepEqual([sold.items[0].condition, sold.items[0].warrantyMonths], ['used', 3]);
+  }));
+
+test('garantie : dernier jour, même en fin de mois', async () => {
+  const { warrantyEnd } = await import('../dist/catalog/condition.js');
+  const end = (from, months) => warrantyEnd(new Date(`${from}T12:00:00Z`), months).toISOString().slice(0, 10);
+  assert.equal(end('2026-12-29', 12), '2027-12-29');
+  assert.equal(end('2026-08-31', 6), '2027-02-28');
+  assert.equal(end('2026-11-15', 3), '2027-02-15');
 });

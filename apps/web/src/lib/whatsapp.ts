@@ -1,4 +1,4 @@
-import { money } from './format';
+import { money, termsNote } from './format';
 import { site } from './site';
 import type { Order } from './types';
 
@@ -15,7 +15,7 @@ export function orderMessage(order: Order) {
   return [
     `Bonjour ${site.name}, je viens de passer la commande ${order.number}.`,
     '',
-    ...order.items.map((item) => `- ${item.quantity} x ${item.name} : ${money(item.unitPrice * item.quantity)}`),
+    ...order.items.map((item) => `- ${item.quantity} x ${item.name}${termsNote(item)} : ${money(item.unitPrice * item.quantity)}`),
     '',
     `Total hors livraison : ${money(order.total)}`,
     `Nom : ${order.customerName}`,

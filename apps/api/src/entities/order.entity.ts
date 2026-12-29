@@ -1,4 +1,5 @@
 import { Column, CreateDateColumn, Entity, Index, ManyToOne, OneToMany, PrimaryGeneratedColumn, type Relation } from 'typeorm';
+import type { Condition } from '../catalog/condition.js';
 import { Product } from './product.entity.js';
 import { User } from './user.entity.js';
 
@@ -24,13 +25,16 @@ export class Order {
   @OneToMany(() => OrderItem, (item) => item.order, { cascade: ['insert'] }) items: Relation<OrderItem>[];
 }
 
-/** Nom et prix sont figés au moment de l'achat. */
+/** Nom, prix, état et garantie sont figés au moment de l'achat. */
 @Entity('order_items')
 export class OrderItem {
   @PrimaryGeneratedColumn('uuid') id: string;
   @Column('varchar') name: string;
   @Column('int') unitPrice: number;
   @Column('int') quantity: number;
+  @Column('varchar', { nullable: true }) condition: Condition | null;
+  /** 0 : sans garantie. Vide : non précisée. */
+  @Column('int', { nullable: true }) warrantyMonths: number | null;
   @Index() @ManyToOne(() => Order, (order) => order.items, { nullable: false, onDelete: 'CASCADE' }) order: Relation<Order>;
   @Column('uuid', { nullable: true }) productId: string | null;
   @ManyToOne(() => Product, { nullable: true, onDelete: 'SET NULL' }) product: Relation<Product> | null;

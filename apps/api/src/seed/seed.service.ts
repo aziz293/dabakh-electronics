@@ -39,6 +39,7 @@ export class SeedService implements OnApplicationBootstrap {
         this.products.create({
           ...product,
           slug: slugify(product.name),
+          condition: 'new',
           specs: Object.entries(DEMO_SPECS[slugify(product.name)] ?? {}).map(([label, value]) => ({ label, value })),
           category: categories.find(({ slug }) => slug === category),
           createdAt: new Date(now - index * 60_000),

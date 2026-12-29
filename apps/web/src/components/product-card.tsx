@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { discount, money } from '@/lib/format';
+import { CONDITION, discount, money } from '@/lib/format';
 import type { Product } from '@/lib/types';
 import { QuickAdd } from './add-to-cart';
 import { CompareToggle } from './compare';
@@ -15,7 +15,7 @@ export function ProductCard({ product }: { product: Product }) {
         {!product.stock && <span className="absolute top-3 right-3 rounded-full bg-white px-2.5 py-1 text-sm font-medium">Rupture</span>}
       </div>
       <div className="flex flex-1 flex-col pt-3.5">
-        <p className="text-sm text-muted">{product.brand}</p>
+        <p className="text-sm text-muted">{product.brand}{product.condition && `, ${CONDITION[product.condition].toLowerCase()}`}</p>
         <h3 className="mt-0.5 font-medium leading-snug tracking-normal group-hover:text-green">
           <Link href={`/produit/${product.slug}`} className="after:absolute after:inset-0 after:rounded-2xl">{product.name}</Link>
         </h3>

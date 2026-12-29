@@ -1,4 +1,5 @@
 import { Check, Column, CreateDateColumn, Entity, Index, ManyToOne, PrimaryGeneratedColumn, type Relation } from 'typeorm';
+import type { Condition } from '../catalog/condition.js';
 import { Category } from './category.entity.js';
 
 export interface Spec {
@@ -18,6 +19,9 @@ export class Product {
   @Column('int') price: number;
   @Column('int', { nullable: true }) oldPrice: number | null;
   @Column('int', { default: 0 }) stock: number;
+  @Column('varchar', { nullable: true }) condition: Condition | null;
+  /** 0 : sans garantie. Vide : non précisée. */
+  @Column('int', { nullable: true }) warrantyMonths: number | null;
   @Column('jsonb', { default: [] }) specs: Spec[];
   @Column('jsonb', { default: [] }) images: string[];
   @Column('varchar') illustration: string;

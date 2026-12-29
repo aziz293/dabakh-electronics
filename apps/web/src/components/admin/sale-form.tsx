@@ -9,11 +9,12 @@ import { money } from '@/lib/format';
 import type { Order, Product } from '@/lib/types';
 import { receiptLink } from '@/lib/whatsapp';
 import { Field, FormError } from '../field';
+import { TermsFields, termsBody } from './terms-fields';
 
-type Item = Pick<Product, 'id' | 'name' | 'price' | 'stock'>;
-interface Line { key: number; name: string; price: string; quantity: string }
+type Item = Pick<Product, 'id' | 'name' | 'price' | 'stock' | 'condition' | 'warrantyMonths'>;
+interface Line { key: number; name: string; price: string; quantity: string; condition: string; months: string }
 
-const emptyLine = (key: number): Line => ({ key, name: '', price: '', quantity: '1' });
+const emptyLine = (key: number): Line => ({ key, name: '', price: '', quantity: '1', condition: '', months: '' });
 
 export function SaleForm({ products, today }: { products: Item[]; today: string }) {
   const router = useRouter();
@@ -35,7 +36,7 @@ export function SaleForm({ products, today }: { products: Item[]; today: string 
 
   function rename(line: Line, name: string) {
     const product = find(name);
-    change(line.key, { name, ...(product && product.id !== find(line.name)?.id && { price: String(product.price) }) });
+    change(line.key, { name, ...(product && product.id !== find(line.name)?.id && { price: String(product.price), condition: product.condition ?? '', months: String(product.warrantyMonths ?? '') }) });
   }
 
   const total = lines.reduce((sum, { price, quantity }) => sum + (Number(price) || 0) * (Number(quantity) || 0), 0);
@@ -51,7 +52,7 @@ export function SaleForm({ products, today }: { products: Item[]; today: string 
         method: 'POST',
         body: {
           customerName: text('customerName'), phone: text('phone') || undefined, soldOn: text('soldOn'), note: text('note') || undefined,
-          items: lines.map(({ name, price, quantity }) => ({ name, unitPrice: Number(price), quantity: Number(quantity), productId: takeStock ? find(name)?.id : undefined })),
+          items: lines.map(({ name, price, quantity, condition, months }) => ({ ...termsBody(condition, months), name, unitPrice: Number(price), quantity: Number(quantity), productId: takeStock ? find(name)?.id : undefined })),
         },
       }));
       window.scrollTo({ top: 0 });
@@ -101,6 +102,7 @@ export function SaleForm({ products, today }: { products: Item[]; today: string 
                   <Field label="Prix unitaire (F)" type="number" min={0} max={100000000} step={1} value={line.price} onChange={(event) => change(line.key, { price: event.target.value })} required />
                   <button type="button" disabled={lines.length === 1} onClick={() => setLines(lines.filter(({ key }) => key !== line.key))} aria-label={`Retirer l’article ${i + 1}`} className="grid size-12 place-items-center rounded-full text-muted hover:bg-mist hover:text-alert disabled:invisible"><X className="size-5" /></button>
                 </div>
+                <div className="mt-3 grid grid-cols-2 gap-3"><TermsFields condition={line.condition} months={line.months} onChange={(values) => change(line.key, values)} /></div>
                 {line.name.trim() && <p className="mt-2 text-sm text-muted">{product ? `Au catalogue, ${product.stock} en stock` : 'Hors catalogue, sans effet sur le stock'}</p>}
               </li>
             );

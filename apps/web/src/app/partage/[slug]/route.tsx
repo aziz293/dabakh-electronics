@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { ImageResponse } from 'next/og';
 import sharp from 'sharp';
 import { Device } from '@/components/device';
-import { discount, money } from '@/lib/format';
+import { discount, money, terms } from '@/lib/format';
 import { api, API } from '@/lib/server';
 import { site } from '@/lib/site';
 import type { ProductSheet } from '@/lib/types';
@@ -45,7 +45,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ slug: stri
             <div style={{ display: 'flex', fontSize: 32, fontWeight: 600, marginLeft: 20 }}>{site.name}</div>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', marginTop: 'auto' }}>
-            <div style={{ display: 'flex', fontSize: 28, opacity: 0.8 }}>{product.brand}</div>
+            <div style={{ display: 'flex', fontSize: 28, opacity: 0.8 }}>{[product.brand, terms(product)].filter(Boolean).join(', ')}</div>
             <div style={{ display: 'block', lineClamp: 3, fontSize: product.name.length > 34 ? 50 : 62, fontWeight: 600, lineHeight: 1.08, letterSpacing: -1.5, marginTop: 6 }}>{product.name}</div>
             <div style={{ display: 'flex', alignItems: 'center', marginTop: 30 }}>
               <div style={{ display: 'flex', background: '#FFB914', color: '#06382A', borderRadius: 60, padding: '10px 30px 13px', fontSize: 42, fontWeight: 600 }}>{money(product.price)}</div>

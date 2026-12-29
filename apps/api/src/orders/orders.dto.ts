@@ -1,5 +1,6 @@
 import { Transform, Type } from 'class-transformer';
 import { ArrayMaxSize, ArrayMinSize, IsArray, IsIn, IsInt, IsOptional, IsString, IsUUID, Length, Matches, Max, Min, ValidateNested } from 'class-validator';
+import { CONDITIONS, type Condition } from '../catalog/condition.js';
 import { PHONE, PHONE_MESSAGE, normalizePhone, trim } from '../common.js';
 import { ORDER_STATUSES, type OrderStatus } from '../entities/order.entity.js';
 
@@ -21,6 +22,8 @@ export class SaleLineDto {
   @IsOptional() @IsUUID('4') productId?: string;
   @Transform(trim) @IsString() @Length(2, 200, { message: 'Saisissez le nom de chaque article.' }) name: string;
   @IsInt({ message: 'Saisissez le prix de chaque article.' }) @Min(0) @Max(100_000_000) unitPrice: number;
+  @IsOptional() @IsIn(CONDITIONS) condition?: Condition | null;
+  @IsOptional() @IsInt() @Min(0) @Max(120) warrantyMonths?: number | null;
   @IsInt({ message: 'Quantité invalide.' }) @Min(1, { message: 'Quantité invalide.' }) @Max(999, { message: 'Quantité invalide.' }) quantity: number;
 }
 
