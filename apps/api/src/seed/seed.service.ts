@@ -8,6 +8,7 @@ import { Product } from '../entities/product.entity.js';
 import { User } from '../entities/user.entity.js';
 import { env } from '../env.js';
 import { CATEGORIES, PRODUCTS } from './demo-data.js';
+import { DEMO_SPECS } from './demo-specs.js';
 
 /** Prépare une base neuve : compte administrateur, catégories et, si demandé, produits de démonstration. */
 @Injectable()
@@ -34,11 +35,11 @@ export class SeedService implements OnApplicationBootstrap {
 
     const now = Date.now();
     await this.products.save(
-      PRODUCTS.map(({ category, specs, ...product }, index) =>
+      PRODUCTS.map(({ category, ...product }, index) =>
         this.products.create({
           ...product,
           slug: slugify(product.name),
-          specs: Object.entries(specs).map(([label, value]) => ({ label, value })),
+          specs: Object.entries(DEMO_SPECS[slugify(product.name)] ?? {}).map(([label, value]) => ({ label, value })),
           category: categories.find(({ slug }) => slug === category),
           createdAt: new Date(now - index * 60_000),
         }),

@@ -4,17 +4,27 @@ import { ImagePlus, Plus, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { request } from '@/lib/client';
-import type { Category, Product } from '@/lib/types';
+import type { Category, Product, SpecTemplates } from '@/lib/types';
 import { Field, FormError } from '../field';
 
-export function ProductForm({ product, categories }: { product?: Product; categories: Category[] }) {
+export function ProductForm({ product, categories, templates }: { product?: Product; categories: Category[]; templates: SpecTemplates }) {
   const router = useRouter();
   const [images, setImages] = useState(product?.images ?? []);
   const [specs, setSpecs] = useState(() => (product?.specs ?? [{ label: '', value: '' }]).map((spec, key) => ({ ...spec, key })));
+  const [categoryId, setCategoryId] = useState(product?.category.id ?? '');
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
 
   const done = () => { router.push('/admin/produits'); router.refresh(); };
+
+  /** Ajoute les champs du rayon qui manquent. Les champs déjà remplis restent, les champs laissés vides ne sont pas enregistrés. */
+  function fillSheet(id: string) {
+    const labels = Object.values(templates[categories.find((category) => category.id === id)?.slug ?? ''] ?? {}).flat();
+    const kept = specs.filter(({ value }) => value.trim());
+    const known = new Set(kept.map(({ label }) => label.trim().toLowerCase().replace(/'/g, '’')));
+    const next = Math.max(0, ...specs.map(({ key }) => key)) + 1;
+    setSpecs([...kept, ...labels.filter((label) => !known.has(label.toLowerCase())).map((label, i) => ({ label, value: '', key: next + i }))]);
+  }
 
   async function upload(files: FileList | null) {
     if (!files?.length) return;
@@ -77,7 +87,7 @@ export function ProductForm({ product, categories }: { product?: Product; catego
         <legend className="mb-4 font-display text-xl font-semibold">Informations</legend>
         <Field label="Nom" name="name" defaultValue={product?.name} required minLength={2} maxLength={140} className="sm:col-span-2" />
         <Field label="Marque" name="brand" defaultValue={product?.brand} required maxLength={60} />
-        <label><span className="mb-1.5 block font-medium">Catégorie</span><select name="categoryId" defaultValue={product?.category.id ?? ''} required className="field"><option value="" disabled>Choisir…</option>{categories.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}</select></label>
+        <label><span className="mb-1.5 block font-medium">Catégorie</span><select name="categoryId" value={categoryId} onChange={(event) => { setCategoryId(event.target.value); if (!product) fillSheet(event.target.value); }} required className="field"><option value="" disabled>Choisir…</option>{categories.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}</select></label>
         <label className="sm:col-span-2"><span className="mb-1.5 block font-medium">Description</span><textarea name="description" defaultValue={product?.description} required rows={5} maxLength={5000} className="field" /></label>
       </fieldset>
       <fieldset className="grid gap-4 sm:grid-cols-3">
@@ -87,7 +97,8 @@ export function ProductForm({ product, categories }: { product?: Product; catego
         <Field label="Stock" name="stock" type="number" min={0} step={1} defaultValue={product?.stock ?? 0} required />
       </fieldset>
       <fieldset>
-        <legend className="mb-4 font-display text-xl font-semibold">Caractéristiques</legend>
+        <legend className="mb-1 font-display text-xl font-semibold">Fiche technique</legend>
+        <p className="mb-4 text-muted">Gardez les noms de champs proposés : ils servent à ranger la fiche et à comparer les produits. Un champ vide n’est pas affiché.</p>
         <div className="space-y-3">
           {specs.map((spec) => (
             <div key={spec.key} className="grid grid-cols-[1fr_1.5fr_auto] gap-2">
@@ -96,7 +107,10 @@ export function ProductForm({ product, categories }: { product?: Product; catego
             </div>
           ))}
         </div>
-        <button type="button" onClick={() => setSpecs([...specs, { label: '', value: '', key: Math.max(0, ...specs.map(({ key }) => key)) + 1 }])} className="btn-line mt-3"><Plus className="size-4" aria-hidden />Ajouter une ligne</button>
+        <div className="mt-3 flex flex-wrap gap-3">
+          <button type="button" onClick={() => setSpecs([...specs, { label: '', value: '', key: Math.max(0, ...specs.map(({ key }) => key)) + 1 }])} className="btn-line"><Plus className="size-4" aria-hidden />Ajouter une ligne</button>
+          {categoryId && <button type="button" onClick={() => fillSheet(categoryId)} className="btn-line">Proposer les champs du rayon</button>}
+        </div>
       </fieldset>
       <fieldset className="space-y-2">
         <legend className="mb-3 font-display text-xl font-semibold">Affichage</legend>

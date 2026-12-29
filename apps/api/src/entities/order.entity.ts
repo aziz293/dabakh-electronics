@@ -16,6 +16,7 @@ export class Order {
   /** Hors livraison, convenue sur WhatsApp. */
   @Column('int') total: number;
   @CreateDateColumn({ type: 'timestamptz' }) createdAt: Date;
+  @Column('timestamptz', { nullable: true }) soldAt: Date | null;
   @Index() @ManyToOne(() => User, { nullable: true, onDelete: 'SET NULL' }) user: Relation<User> | null;
   @OneToMany(() => OrderItem, (item) => item.order, { cascade: ['insert'] }) items: Relation<OrderItem>[];
 }

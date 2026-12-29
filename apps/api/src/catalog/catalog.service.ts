@@ -4,6 +4,8 @@ import { In, Repository, type SelectQueryBuilder } from 'typeorm';
 import { slugify, withoutAccents } from '../common.js';
 import { Category } from '../entities/category.entity.js';
 import { Product } from '../entities/product.entity.js';
+import { specSheet } from './spec-sheets.js';
+import { productSheetPdf } from '../pdf/product-sheet.js';
 import type { ProductDto, ProductQueryDto } from './catalog.dto.js';
 
 const SEARCH_TEXT = `lower(translate(concat_ws(' ', p.name, p.brand, c.name, p.description), 'àâäçéèêëîïôöùûüÀÂÄÇÉÈÊËÎÏÔÖÙÛÜ', 'aaaceeeeiioouuuaaaceeeeiioouuu'))`;
@@ -63,7 +65,13 @@ export class CatalogService {
       .setParameter('price', product.price)
       .limit(4)
       .getMany();
-    return { product, related };
+    return { product, sheet: specSheet(product.specs, product.category.slug), related };
+  }
+
+  async sheetPdf(slug: string) {
+    const product = await this.products.findOneBy({ slug, active: true });
+    if (!product) throw new NotFoundException('Produit introuvable.');
+    return { name: `fiche-${slug}.pdf`, data: await productSheetPdf(product) };
   }
 
   // --- administration

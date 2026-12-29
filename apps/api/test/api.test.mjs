@@ -139,3 +139,32 @@ test('administration : produit masqué, prix barré et photos', () =>
     assert.equal((await upload('<svg onload=alert(1)>', 'x.png', admin)).status, 400);
     assert.equal((await upload(png, 'x.png')).status, 401);
   }));
+
+test('fiches techniques : modèle, rubriques et PDF', () =>
+  withProduct(1, async ({ admin, product, body }) => {
+    const templates = (await call('/spec-templates')).data;
+    assert.ok((await call('/categories')).data.every(({ slug }) => templates[slug]));
+    const [category] = (await call('/categories')).data;
+    const specs = [{ label: 'Poids', value: '1 kg' }, { label: 'Taille d\'écran', value: '6 pouces' }, { label: 'Emballage', value: 'Carton' }];
+    await call(`/admin/products/${product.id}`, { method: 'PUT', cookie: admin, body: { ...body, categoryId: category.id, specs } });
+    const { sheet } = (await call(`/products/${product.slug}`)).data;
+    assert.deepEqual(sheet.map((group) => group.title), ['Écran', 'Boîtier', 'Autres informations']);
+    const pdf = await fetch(`${base}/products/${product.slug}/fiche.pdf`);
+    assert.equal(pdf.headers.get('content-type'), 'application/pdf');
+    assert.equal(Buffer.from(await pdf.arrayBuffer()).toString('latin1', 0, 5), '%PDF-');
+    assert.equal((await fetch(`${base}/products/inexistant/fiche.pdf`)).status, 404);
+  }));
+
+test('reçu : seulement pour une commande vendue', () =>
+  withProduct(1, async ({ admin, product }) => {
+    const { id } = (await call('/orders', { method: 'POST', body: { ...customer, items: [{ productId: product.id, quantity: 1 }] } })).data;
+    const receipt = () => fetch(`${base}/receipts/${id}`);
+    assert.equal((await receipt()).status, 404);
+    const sold = await call(`/admin/orders/${id}`, { method: 'PATCH', body: { status: 'sold' }, cookie: admin });
+    assert.ok(sold.data.soldAt);
+    const response = await receipt();
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get('cache-control'), /no-store/);
+    assert.match(response.headers.get('x-robots-tag') ?? '', /noindex/);
+    assert.equal((await fetch(`${base}/receipts/${crypto.randomUUID()}`)).status, 404);
+  }));

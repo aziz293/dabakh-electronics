@@ -1,6 +1,8 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post, Put, Query, UseGuards } from '@nestjs/common';
 import { AdminGuard } from '../auth/auth.guard.js';
 import { IdsQueryDto, ProductDto, ProductQueryDto } from './catalog.dto.js';
+import { PdfHeaders, pdfFile } from '../pdf/response.js';
+import { SPEC_TEMPLATES } from './spec-sheets.js';
 import { CatalogService } from './catalog.service.js';
 
 @Controller()
@@ -18,6 +20,15 @@ export class CatalogController {
   /** Prix et stocks à jour des articles du panier. */
   @Get('products/by-ids') byIds(@Query() { ids }: IdsQueryDto) {
     return this.catalog.byIds(ids);
+  }
+
+  @Get('spec-templates') templates() {
+    return SPEC_TEMPLATES;
+  }
+
+  @Get('products/:slug/fiche.pdf') @PdfHeaders() async sheet(@Param('slug') slug: string) {
+    const { name, data } = await this.catalog.sheetPdf(slug);
+    return pdfFile(name, data);
   }
 
   @Get('products/:slug') bySlug(@Param('slug') slug: string) {

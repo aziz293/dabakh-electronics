@@ -5,14 +5,24 @@
 const DARK = '#14201C';
 const EDGE = { stroke: '#06382A', strokeOpacity: 0.18, strokeWidth: 1 };
 
+/** 65 % de la couleur du produit, 35 % de vert. Calculé ici : les images de partage ne connaissent pas color-mix. */
+function mix(color: string) {
+  const hex = /^#[\da-f]{3}$/i.test(color) ? color.replace(/[\da-f]/gi, '$&$&') : color;
+  const green = [0x2f, 0x8a, 0x6d];
+  return `rgb(${green.map((part, i) => Math.round((parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16) || 0) * 0.65 + part * 0.35)).join(',')})`;
+}
+
 function Wallpaper({ x, y, w, h, r, color }: { x: number; y: number; w: number; h: number; r: number; color: string }) {
   // Un fond d'écran dessiné avec le motif « power » de la marque, recadré par l'écran.
   const size = Math.max(w, h);
+  // Sans useId : ce composant sert aussi à créer les images de partage. Deux écrans de même taille ont le même masque.
+  const id = `ecran-${w}-${h}-${r}`;
   return (
     <svg x={x} y={y} width={w} height={h} viewBox={`0 0 ${w} ${h}`} className="screen">
       <rect width={w} height={h} rx={r} fill="#0A5C46" />
-      <g style={{ clipPath: `inset(0 round ${r}px)` }}>
-        <circle cx={w * 0.78} cy={h * 0.8} r={size * 0.42} fill={`color-mix(in oklab, ${color} 65%, #2F8A6D)`} />
+      <clipPath id={id}><rect width={w} height={h} rx={r} /></clipPath>
+      <g clipPath={`url(#${id})`}>
+        <circle cx={w * 0.78} cy={h * 0.8} r={size * 0.42} fill={mix(color)} />
         <circle cx={w * 0.78} cy={h * 0.8} r={size * 0.25} fill="#FFB914" />
         <circle cx={w * 0.78} cy={h * 0.8} r={size * 0.11} fill="#FFE3A0" />
       </g>

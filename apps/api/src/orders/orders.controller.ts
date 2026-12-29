@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import { AdminGuard, CurrentUser, SessionGuard, UserGuard } from '../auth/auth.guard.js';
+import { PdfHeaders, pdfFile } from '../pdf/response.js';
 import type { User } from '../entities/user.entity.js';
 import { DELIVERY_ZONES } from './delivery.js';
 import { CreateOrderDto, OrdersQueryDto, UpdateStatusDto } from './orders.dto.js';
@@ -19,6 +20,11 @@ export class OrdersController {
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   create(@Body() dto: CreateOrderDto, @CurrentUser() user?: User) {
     return this.orders.create(dto, user);
+  }
+
+  @Get('receipts/:id') @PdfHeaders() async receipt(@Param('id', ParseUUIDPipe) id: string) {
+    const { name, data } = await this.orders.receipt(id);
+    return pdfFile(name, data);
   }
 
   @Get('orders/mine')

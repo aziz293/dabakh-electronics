@@ -6,6 +6,9 @@ export interface Product {
   illustration: string; color: string; featured: boolean; active: boolean;
   category: Omit<Category, 'count'>;
 }
+/** Réponse de /products/:slug, avec la fiche technique rangée par rubrique. */
+export interface ProductSheet { product: Product; sheet: { title: string; specs: Product['specs'] }[]; related: Product[] }
+export type SpecTemplates = Record<string, Record<string, string[]>>;
 export interface ProductPage { items: Product[]; total: number; page: number; pages: number; brands: { name: string; count: number }[] }
 export interface Zone { id: string; name: string; fee: number; delay: string }
 export interface User { id: string; name: string; email: string; phone: string | null; role: 'client' | 'admin' }

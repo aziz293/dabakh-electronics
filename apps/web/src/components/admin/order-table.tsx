@@ -25,6 +25,9 @@ export function OrderTable({ orders, empty }: { orders: Order[]; empty: string }
   const chat = (order: Order) =>
     `https://wa.me/${order.phone.slice(1)}?text=${encodeURIComponent(`Bonjour ${order.customerName}, ici ${site.name} à propos de votre commande ${order.number} (${money(order.total)} hors livraison).`)}`;
 
+  const receipt = (order: Order) =>
+    `https://wa.me/${order.phone.slice(1)}?text=${encodeURIComponent(`Bonjour ${order.customerName}, merci pour votre achat chez ${site.name}. Voici votre reçu ${order.number} : ${site.url}/api/receipts/${order.id}`)}`;
+
   return (
     <>
       <FormError message={error} />
@@ -46,6 +49,12 @@ export function OrderTable({ orders, empty }: { orders: Order[]; empty: string }
             </div>
             <div className="mt-4 flex flex-wrap gap-2">
               <a href={chat(order)} target="_blank" rel="noopener noreferrer" className="btn-line min-h-11! px-5!">Écrire sur WhatsApp</a>
+              {order.status === 'sold' && (
+                <>
+                  <a href={`/api/receipts/${order.id}`} target="_blank" className="btn-line min-h-11! px-5!">Reçu PDF</a>
+                  <a href={receipt(order)} target="_blank" rel="noopener noreferrer" className="btn-green min-h-11! px-5!">Envoyer le reçu</a>
+                </>
+              )}
               {order.status === 'pending' && (
                 <>
                   <button type="button" disabled={busy === order.id} onClick={() => close(order, 'sold')} className="btn-green min-h-11! px-5!">Marquer vendue</button>

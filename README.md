@@ -38,13 +38,19 @@ Le client laisse son nom et son numéro dans le panier. La commande est enregist
 
 La bannière fait défiler les articles cochés « Produit vedette » et en stock (8 au maximum).
 
+## Fiches, comparateur, partage et reçus
+
+- **Fiches techniques :** les champs proposés pour chaque rayon sont dans `apps/api/src/catalog/spec-sheets.ts`. Ils rangent la fiche, le PDF et le comparateur.
+- **Aperçus de partage :** `/partage/<slug>` crée l'image affichée par WhatsApp et Facebook. Il faut un site en ligne et `NEXT_PUBLIC_SITE_URL` correct.
+- **Reçus :** disponibles dès qu'une commande est « vendue ». Coordonnées, NINEA et RCCM dans `apps/api/src/shop.ts`. Toute personne qui a le lien d'un reçu peut l'ouvrir.
+
 ## Personnaliser
 
 | Quoi | Où |
 | --- | --- |
 | Produits, prix, photos, stocks, commandes | `/admin` |
 | Tarifs de livraison affichés | `apps/api/src/orders/delivery.ts` |
-| Téléphone, WhatsApp, e-mail, adresse | `apps/web/src/lib/site.ts` |
+| Téléphone, WhatsApp, e-mail, adresse | `apps/web/src/lib/site.ts` et `apps/api/src/shop.ts` |
 | Catégories de départ | `apps/api/src/seed/demo-data.ts`, avant le premier démarrage |
 | Couleurs et polices | `apps/web/src/app/globals.css` |
 

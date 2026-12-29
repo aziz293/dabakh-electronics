@@ -3,7 +3,7 @@ import { cookies } from 'next/headers';
 import { cache } from 'react';
 import type { Category, User } from './types';
 
-const API = process.env.API_URL ?? 'http://localhost:4000';
+export const API = process.env.API_URL ?? 'http://localhost:4000';
 
 /** Appel de l'API depuis le serveur Next.js. Renvoie null pour une ressource absente ou une requête invalide. */
 export async function api<T>(path: string, init?: RequestInit): Promise<T | null> {

@@ -5,6 +5,7 @@ import { DataSource, In, Repository } from 'typeorm';
 import { Order, OrderItem, type OrderStatus } from '../entities/order.entity.js';
 import { Product } from '../entities/product.entity.js';
 import type { User } from '../entities/user.entity.js';
+import { receiptPdf } from '../pdf/receipt.js';
 import type { CreateOrderDto, OrdersQueryDto } from './orders.dto.js';
 
 
@@ -49,6 +50,7 @@ export class OrdersService {
           note: dto.note || null,
           status: 'pending',
           total,
+          soldAt: null,
           user: user ?? null,
           items,
         }),
@@ -60,6 +62,13 @@ export class OrdersService {
   async mine(user: User) {
     const orders = await this.orders.find({ where: { user: { id: user.id } }, relations: { items: true }, order: { createdAt: 'DESC' }, take: 100 });
     return orders.map(present);
+  }
+
+  /** L'identifiant, aléatoire et connu du seul client, sert de clé d'accès au reçu. */
+  async receipt(id: string) {
+    const order = await this.orders.findOne({ where: { id, status: 'sold' }, relations: { items: true } });
+    if (!order) throw new NotFoundException('Reçu introuvable.');
+    return { name: `recu-${order.number}.pdf`, data: await receiptPdf(order) };
   }
 
   // --- administration
@@ -85,7 +94,8 @@ export class OrdersService {
       if (status === 'cancelled') {
         for (const item of order.items) if (item.productId) await tx.increment(Product, { id: item.productId }, 'stock', item.quantity);
       }
-      await tx.update(Order, { id }, { status });
+      if (status === 'sold') order.soldAt = new Date();
+      await tx.update(Order, { id }, { status, soldAt: order.soldAt });
       order.status = status;
       return present(order);
     });

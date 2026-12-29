@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { discount, money } from '@/lib/format';
 import type { Product } from '@/lib/types';
 import { QuickAdd } from './add-to-cart';
+import { CompareToggle } from './compare';
 import { ProductVisual } from './product-visual';
 
 export function ProductCard({ product }: { product: Product }) {
@@ -10,6 +11,7 @@ export function ProductCard({ product }: { product: Product }) {
       <div className="relative">
         <ProductVisual product={product} className="rounded-2xl" />
         {product.oldPrice && <span className="absolute top-3 left-3 rounded-full bg-forest px-2.5 py-1 font-display text-sm font-medium text-sun">−{discount(product.price, product.oldPrice)} %</span>}
+        <CompareToggle compact item={{ slug: product.slug, name: product.name, category: product.category.slug }} />
         {!product.stock && <span className="absolute top-3 right-3 rounded-full bg-white px-2.5 py-1 text-sm font-medium">Rupture</span>}
       </div>
       <div className="flex flex-1 flex-col pt-3.5">
