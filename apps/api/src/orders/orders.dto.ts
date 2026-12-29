@@ -16,6 +16,23 @@ export class CreateOrderDto {
   @IsOptional() @Transform(trim) @IsString() @Length(0, 500) note?: string;
 }
 
+export class SaleLineDto {
+  /** Renseigné seulement si l'article doit sortir du stock. */
+  @IsOptional() @IsUUID('4') productId?: string;
+  @Transform(trim) @IsString() @Length(2, 200, { message: 'Saisissez le nom de chaque article.' }) name: string;
+  @IsInt({ message: 'Saisissez le prix de chaque article.' }) @Min(0) @Max(100_000_000) unitPrice: number;
+  @IsInt({ message: 'Quantité invalide.' }) @Min(1, { message: 'Quantité invalide.' }) @Max(999, { message: 'Quantité invalide.' }) quantity: number;
+}
+
+export class CreateSaleDto {
+  @IsArray() @ArrayMinSize(1, { message: 'Ajoutez au moins un article.' }) @ArrayMaxSize(50) @ValidateNested({ each: true }) @Type(() => SaleLineDto)
+  items: SaleLineDto[];
+  @Transform(trim) @IsString() @Length(2, 80, { message: 'Saisissez le nom du client.' }) customerName: string;
+  @IsOptional() @Transform(normalizePhone) @Matches(PHONE, { message: PHONE_MESSAGE }) phone?: string;
+  @IsOptional() @Transform(trim) @IsString() @Length(0, 500) note?: string;
+  @Matches(/^20\d{2}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/, { message: 'Date de vente invalide.' }) soldOn: string;
+}
+
 export class UpdateStatusDto {
   @IsIn(ORDER_STATUSES) status: OrderStatus;
 }

@@ -12,7 +12,7 @@ export function receiptPdf(order: Order) {
   const top = sheet.y;
   sheet.y += sheet.text('Client', { color: COLORS.muted, size: 9.5 }) + 2;
   sheet.y += sheet.text(order.customerName, { width: half - 20, font: 'titre', size: 12 });
-  sheet.y += sheet.text(order.phone, { width: half - 20 });
+  if (order.phone) sheet.y += sheet.text(order.phone, { width: half - 20 });
   const after = sheet.y;
   sheet.y = top;
   for (const [label, value] of [['Numéro', order.number], ['Date de vente', longDate(order.soldAt ?? order.createdAt)]]) {
@@ -48,7 +48,7 @@ export function receiptPdf(order: Order) {
   sheet.y -= 4;
   sheet.text(money(order.total), { x: left + half, width: half - 16, align: 'right', font: 'titre', size: 16, color: COLORS.green });
   sheet.y += 45;
-  sheet.text('Frais de livraison non compris. Merci de votre confiance.', { color: COLORS.muted });
+  sheet.text(order.inStore ? 'Merci de votre confiance.' : 'Frais de livraison non compris. Merci de votre confiance.', { color: COLORS.muted });
 
   const company = [shop.ninea && `NINEA ${shop.ninea}`, shop.rccm && `RCCM ${shop.rccm}`].filter(Boolean).join(', ');
   return sheet.finish([shop.name, company, 'Conservez ce reçu : il prouve votre achat.'].filter(Boolean).join('. ').replace(/\.\.$/, '.'));

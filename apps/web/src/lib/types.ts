@@ -14,7 +14,7 @@ export interface Zone { id: string; name: string; fee: number; delay: string }
 export interface User { id: string; name: string; email: string; phone: string | null; role: 'client' | 'admin' }
 export type OrderStatus = 'pending' | 'sold' | 'cancelled';
 export interface Order {
-  id: string; number: string; customerName: string; phone: string; note: string | null;
-  status: OrderStatus; total: number; createdAt: string;
+  id: string; number: string; customerName: string; phone: string | null; note: string | null;
+  status: OrderStatus; total: number; createdAt: string; soldAt: string | null; inStore: boolean;
   items: { id: string; name: string; unitPrice: number; quantity: number }[];
 }

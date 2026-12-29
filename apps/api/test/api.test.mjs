@@ -168,3 +168,39 @@ test('reçu : seulement pour une commande vendue', () =>
     assert.match(response.headers.get('x-robots-tag') ?? '', /noindex/);
     assert.equal((await fetch(`${base}/receipts/${crypto.randomUUID()}`)).status, 404);
   }));
+
+test('vente hors site : reçu immédiat, stock, dates et annulation', () =>
+  withProduct(3, async ({ admin, product, readStock }) => {
+    const today = new Date().toISOString().slice(0, 10);
+    const sell = (extra, cookie = admin) => call('/admin/sales', { method: 'POST', cookie, body: { customerName: 'Client Boutique', soldOn: today, items: [{ productId: product.id, name: `${product.name}, IMEI 123`, unitPrice: 9000, quantity: 2 }, { name: 'Réparation', unitPrice: 5000, quantity: 1 }], ...extra } });
+    assert.equal((await sell({}, null)).status, 401);
+    const sale = await sell({});
+    assert.equal(sale.status, 201);
+    assert.equal(sale.data.total, 23000);
+    assert.equal(sale.data.phone, null);
+    assert.equal(await readStock(), 1);
+    const receipt = () => fetch(`${base}/receipts/${sale.data.id}`);
+    assert.equal((await receipt()).status, 200);
+
+    assert.equal((await sell({})).status, 409);
+    assert.equal(await readStock(), 1);
+    assert.equal((await sell({ soldOn: '2999-01-01' })).status, 400);
+    assert.equal((await sell({ soldOn: '2025-02-31' })).status, 400);
+    assert.equal((await sell({ phone: '12' })).status, 400);
+    assert.equal((await sell({ items: [] })).status, 400);
+    const past = await sell({ soldOn: '2025-03-04', phone: '77 123 45 67', items: [{ name: 'Ancien article', unitPrice: 1000, quantity: 1 }] });
+    assert.equal(past.data.soldAt.slice(0, 10), '2025-03-04');
+    assert.equal(past.data.phone, '+221771234567');
+
+    const cancel = (id) => call(`/admin/orders/${id}`, { method: 'PATCH', body: { status: 'cancelled' }, cookie: admin });
+    assert.equal((await cancel(sale.data.id)).status, 200);
+    assert.equal((await cancel(sale.data.id)).status, 400);
+    assert.equal(await readStock(), 3);
+    assert.equal((await receipt()).status, 404);
+    await cancel(past.data.id);
+
+    // Une commande du site, elle, ne s'annule plus une fois vendue.
+    const { id } = (await call('/orders', { method: 'POST', body: { ...customer, items: [{ productId: product.id, quantity: 1 }] } })).data;
+    await call(`/admin/orders/${id}`, { method: 'PATCH', body: { status: 'sold' }, cookie: admin });
+    assert.equal((await cancel(id)).status, 400);
+  }));

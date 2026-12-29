@@ -4,7 +4,7 @@ import { AdminGuard, CurrentUser, SessionGuard, UserGuard } from '../auth/auth.g
 import { PdfHeaders, pdfFile } from '../pdf/response.js';
 import type { User } from '../entities/user.entity.js';
 import { DELIVERY_ZONES } from './delivery.js';
-import { CreateOrderDto, OrdersQueryDto, UpdateStatusDto } from './orders.dto.js';
+import { CreateOrderDto, CreateSaleDto, OrdersQueryDto, UpdateStatusDto } from './orders.dto.js';
 import { OrdersService } from './orders.service.js';
 
 @Controller()
@@ -45,6 +45,10 @@ export class AdminOrdersController {
 
   @Get('orders') list(@Query() query: OrdersQueryDto) {
     return this.orders.list(query);
+  }
+
+  @Post('sales') sale(@Body() dto: CreateSaleDto) {
+    return this.orders.createSale(dto);
   }
 
   @Patch('orders/:id') update(@Param('id', ParseUUIDPipe) id: string, @Body() { status }: UpdateStatusDto) {

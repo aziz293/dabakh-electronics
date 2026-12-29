@@ -42,6 +42,7 @@ La bannière fait défiler les articles cochés « Produit vedette » et en stoc
 
 - **Fiches techniques :** les champs proposés pour chaque rayon sont dans `apps/api/src/catalog/spec-sheets.ts`. Ils rangent la fiche, le PDF et le comparateur.
 - **Aperçus de partage :** `/partage/<slug>` crée l'image affichée par WhatsApp et Facebook. Il faut un site en ligne et `NEXT_PUBLIC_SITE_URL` correct.
+- **Vente hors site :** dans `/admin/commandes`, bouton « Vente hors site ». Elle crée une commande vendue avec son reçu. En cas d'erreur, annulez-la puis ressaisissez-la.
 - **Reçus :** disponibles dès qu'une commande est « vendue ». Coordonnées, NINEA et RCCM dans `apps/api/src/shop.ts`. Toute personne qui a le lien d'un reçu peut l'ouvrir.
 
 ## Personnaliser

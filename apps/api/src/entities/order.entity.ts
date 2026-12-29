@@ -10,7 +10,10 @@ export class Order {
   @PrimaryGeneratedColumn('uuid') id: string;
   @Column('varchar', { unique: true }) number: string;
   @Column('varchar') customerName: string;
-  @Column('varchar') phone: string;
+  /** Toujours présent pour une commande du site, facultatif pour une vente hors site. */
+  @Column('varchar', { nullable: true }) phone: string | null;
+  /** Vente saisie dans l'administration, pour un client qui n'a pas commandé sur le site. */
+  @Column('boolean', { default: false }) inStore: boolean;
   @Column('text', { nullable: true }) note: string | null;
   @Index() @Column('varchar', { default: 'pending' }) status: OrderStatus;
   /** Hors livraison, convenue sur WhatsApp. */
