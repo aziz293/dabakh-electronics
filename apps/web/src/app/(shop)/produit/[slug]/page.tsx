@@ -26,7 +26,7 @@ export default async function ProductDetail({ params }: Props) {
   const [found, zones] = await Promise.all([load((await params).slug), api<Zone[]>('/delivery-zones')]);
   if (!found) notFound();
   const { product, related } = found;
-  const cheapest = Math.min(...(zones ?? []).filter(({ pickup }) => !pickup).map(({ fee }) => fee));
+  const cheapest = Math.min(...(zones ?? []).map(({ fee }) => fee));
   const jsonLd = {
     '@context': 'https://schema.org', '@type': 'Product', name: product.name, description: product.description, brand: { '@type': 'Brand', name: product.brand },
     image: product.images.map((image) => new URL(image, site.url).href),
@@ -54,7 +54,7 @@ export default async function ProductDetail({ params }: Props) {
           <WhatsAppButton text={`Bonjour ${site.name}, j’ai une question sur : ${product.name}\n${site.url}/produit/${product.slug}`} label="Poser une question sur WhatsApp" className="btn-line mt-3 w-full" />
           <ul className="mt-7 space-y-3 border-t border-line pt-6">
             {Number.isFinite(cheapest) && <li className="flex gap-3"><Truck className="size-5.5 shrink-0 text-green" aria-hidden /><span>Livraison à partir de {money(cheapest)}. <Link href="/livraison" className="link">Voir les tarifs</Link></span></li>}
-            <li className="flex gap-3"><Wallet className="size-5.5 shrink-0 text-green" aria-hidden />Paiement d’avance par Wave ou Orange Money, ou sur place au retrait</li>
+            <li className="flex gap-3"><Wallet className="size-5.5 shrink-0 text-green" aria-hidden />Paiement avant la livraison ou sur place, à convenir sur WhatsApp</li>
           </ul>
         </div>
       </div>

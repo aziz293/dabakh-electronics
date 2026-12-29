@@ -3,8 +3,10 @@
 import { Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { money } from '@/lib/format';
+import type { User } from '@/lib/types';
 import { Quantity } from './add-to-cart';
 import { MAX_QUANTITY, useCart, useCartDetails } from './cart';
+import { OrderForm } from './order-form';
 import { ProductVisual } from './product-visual';
 
 export function EmptyCart() {
@@ -26,7 +28,7 @@ export function CartChanges({ changes }: { changes: string[] }) {
   return <ul role="status" className="mb-6 space-y-1 rounded-2xl bg-sun-soft/40 px-5 py-4">{changes.map((change, i) => <li key={i}>{change}</li>)}</ul>;
 }
 
-export function CartView() {
+export function CartView({ user }: { user: User | null }) {
   const { setQuantity } = useCart();
   const { items, subtotal, changes, loading, error, refresh } = useCartDetails();
   if (error) return <CartError message={error} retry={refresh} />;
@@ -36,7 +38,7 @@ export function CartView() {
   return (
     <>
       <CartChanges changes={changes} />
-      <div className="grid items-start gap-10 lg:grid-cols-[1fr_22rem] lg:gap-16">
+      <div className="grid items-start gap-10 lg:grid-cols-[1fr_24rem] lg:gap-14">
         <ul className="divide-y divide-line border-y border-line">
           {items.map(({ product, quantity }) => (
             <li key={product.id} className="grid grid-cols-[6rem_1fr] gap-4 py-5 sm:grid-cols-[8rem_1fr] sm:gap-6">
@@ -55,9 +57,9 @@ export function CartView() {
           ))}
         </ul>
         <aside className="rounded-2xl bg-mist p-6" aria-label="Total">
-          <div className="flex items-baseline justify-between"><span>Sous-total</span><strong className="font-display text-2xl font-semibold tracking-tight">{money(subtotal)}</strong></div>
-          <p className="mt-2 text-muted">La livraison s’ajoute à l’étape suivante, selon votre zone.</p>
-          <Link href="/commande" className="btn-sun mt-6 w-full">Passer la commande</Link>
+          <div className="flex items-baseline justify-between"><span>Total</span><strong className="font-display text-2xl font-semibold tracking-tight">{money(subtotal)}</strong></div>
+          <p className="mt-2 text-muted">Hors livraison. <Link href="/livraison" className="link">Voir les tarifs</Link></p>
+          <OrderForm user={user} items={items} onError={refresh} />
           <Link href="/boutique" className="mt-2 flex min-h-11 items-center justify-center font-medium text-green hover:text-forest">Continuer mes achats</Link>
         </aside>
       </div>

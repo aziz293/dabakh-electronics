@@ -34,7 +34,7 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
   return (
     <div className="wrap max-w-lg! pt-12">
       <h1 className="text-4xl">{register ? 'Créer un compte' : 'Se connecter'}</h1>
-      <p className="mt-3 mb-8 text-muted">{register ? 'Retrouvez vos commandes et commandez plus vite.' : 'Retrouvez vos commandes et leur suivi.'}</p>
+      <p className="mt-3 mb-8 text-muted">{register ? 'Retrouvez vos commandes et commandez plus vite.' : 'Retrouvez l’historique de vos commandes.'}</p>
       <form onSubmit={submit} className="space-y-4">
         {register && <Field label="Nom complet" name="name" autoComplete="name" required minLength={2} maxLength={80} />}
         <Field label="Adresse e-mail" name="email" type="email" autoComplete="email" required />

@@ -21,10 +21,9 @@ export function Footer({ categories }: { categories: Category[] }) {
           <h2 className="mb-2 font-medium">Rayons</h2>
           <ul>{categories.map((category) => <li key={category.id}><Link href={`/boutique?category=${category.slug}`} className={link}>{category.name}</Link></li>)}</ul>
         </nav>
-        <nav aria-label="Commandes">
+        <nav aria-label="Vos achats">
           <h2 className="mb-2 font-medium">Vos achats</h2>
           <ul>
-            <li><Link href="/suivi" className={link}>Suivre ma commande</Link></li>
             <li><Link href="/livraison" className={link}>Livraison et paiement</Link></li>
             <li><Link href="/compte" className={link}>Mon compte</Link></li>
           </ul>

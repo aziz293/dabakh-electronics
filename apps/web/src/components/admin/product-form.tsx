@@ -101,7 +101,7 @@ export function ProductForm({ product, categories }: { product?: Product; catego
       <fieldset className="space-y-2">
         <legend className="mb-3 font-display text-xl font-semibold">Affichage</legend>
         <label className="flex min-h-10 items-center gap-3"><input type="checkbox" name="active" defaultChecked={product?.active ?? true} className="size-5 accent-green" />En ligne</label>
-        <label className="flex min-h-10 items-center gap-3"><input type="checkbox" name="featured" defaultChecked={product?.featured} className="size-5 accent-green" />Mis en avant sur l’accueil</label>
+        <label className="flex min-h-10 items-center gap-3"><input type="checkbox" name="featured" defaultChecked={product?.featured} className="size-5 accent-green" />Produit vedette (défile dans la bannière de l’accueil)</label>
         <label className="flex min-h-10 items-center gap-3"><input type="color" name="color" defaultValue={product?.color ?? '#0A5C46'} className="h-9 w-14 rounded border border-line" />Couleur de l’illustration</label>
       </fieldset>
       <div>

@@ -7,7 +7,7 @@ import { site } from '@/lib/site';
 export const metadata: Metadata = {
   metadataBase: new URL(site.url),
   title: { default: 'Dabakh Electronics : téléphones, ordinateurs et accessoires', template: '%s | Dabakh Electronics' },
-  description: 'Téléphones, ordinateurs, tablettes, audio et accessoires, livrés à Dakar et dans tout le Sénégal. Paiement par Wave, Orange Money ou sur place.',
+  description: 'Téléphones, ordinateurs, tablettes, audio et accessoires, livrés à Dakar et dans tout le Sénégal. Commandez sur WhatsApp.',
   openGraph: { siteName: site.name, locale: 'fr_SN', type: 'website', images: ['/brand/icone.png'] },
 };
 

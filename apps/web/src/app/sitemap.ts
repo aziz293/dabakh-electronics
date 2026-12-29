@@ -6,7 +6,7 @@ import type { ProductPage } from '@/lib/types';
 export const dynamic = 'force-dynamic';
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const urls = ['/', '/boutique', '/livraison', '/suivi', ...(await getCategories()).map(({ slug }) => `/boutique?category=${slug}`)];
+  const urls = ['/', '/boutique', '/livraison', ...(await getCategories()).map(({ slug }) => `/boutique?category=${slug}`)];
   for (let page = 1, pages = 1; page <= pages; page++) {
     const found = await api<ProductPage>(`/products?limit=48&page=${page}`);
     if (!found) break;

@@ -1,9 +1,9 @@
-import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import { AdminGuard, CurrentUser, SessionGuard, UserGuard } from '../auth/auth.guard.js';
 import type { User } from '../entities/user.entity.js';
 import { DELIVERY_ZONES } from './delivery.js';
-import { CreateOrderDto, OrdersQueryDto, TrackOrderDto, UpdatePaidDto, UpdateStatusDto } from './orders.dto.js';
+import { CreateOrderDto, OrdersQueryDto, UpdateStatusDto } from './orders.dto.js';
 import { OrdersService } from './orders.service.js';
 
 @Controller()
@@ -19,14 +19,6 @@ export class OrdersController {
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   create(@Body() dto: CreateOrderDto, @CurrentUser() user?: User) {
     return this.orders.create(dto, user);
-  }
-
-  @Post('orders/track')
-  @HttpCode(200)
-  @UseGuards(ThrottlerGuard)
-  @Throttle({ default: { limit: 15, ttl: 60_000 } })
-  track(@Body() dto: TrackOrderDto) {
-    return this.orders.track(dto);
   }
 
   @Get('orders/mine')
@@ -47,10 +39,6 @@ export class AdminOrdersController {
 
   @Get('orders') list(@Query() query: OrdersQueryDto) {
     return this.orders.list(query);
-  }
-
-  @Patch('orders/:id/paid') setPaid(@Param('id', ParseUUIDPipe) id: string, @Body() { paid }: UpdatePaidDto) {
-    return this.orders.setPaid(id, paid);
   }
 
   @Patch('orders/:id') update(@Param('id', ParseUUIDPipe) id: string, @Body() { status }: UpdateStatusDto) {

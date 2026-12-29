@@ -2,10 +2,8 @@ import { Column, CreateDateColumn, Entity, Index, ManyToOne, OneToMany, PrimaryG
 import { Product } from './product.entity.js';
 import { User } from './user.entity.js';
 
-export const ORDER_STATUSES = ['pending', 'confirmed', 'shipped', 'delivered', 'cancelled'] as const;
+export const ORDER_STATUSES = ['pending', 'sold', 'cancelled'] as const;
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
-export const PAYMENT_METHODS = ['on_site', 'wave', 'orange_money'] as const;
-export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 
 @Entity('orders')
 export class Order {
@@ -13,14 +11,9 @@ export class Order {
   @Column('varchar', { unique: true }) number: string;
   @Column('varchar') customerName: string;
   @Column('varchar') phone: string;
-  @Column('varchar') zone: string;
-  @Column('varchar') address: string;
   @Column('text', { nullable: true }) note: string | null;
-  @Column('varchar') paymentMethod: PaymentMethod;
   @Index() @Column('varchar', { default: 'pending' }) status: OrderStatus;
-  @Column('timestamptz', { nullable: true }) paidAt: Date | null;
-  @Column('int') subtotal: number;
-  @Column('int') deliveryFee: number;
+  /** Hors livraison, convenue sur WhatsApp. */
   @Column('int') total: number;
   @CreateDateColumn({ type: 'timestamptz' }) createdAt: Date;
   @Index() @ManyToOne(() => User, { nullable: true, onDelete: 'SET NULL' }) user: Relation<User> | null;

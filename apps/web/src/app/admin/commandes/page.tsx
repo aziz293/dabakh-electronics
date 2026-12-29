@@ -2,12 +2,12 @@ import Link from 'next/link';
 import { OrderTable } from '@/components/admin/order-table';
 import { adminApi } from '@/lib/admin';
 import { STATUS } from '@/lib/format';
-import type { AdminOrder } from '@/lib/types';
+import type { Order } from '@/lib/types';
 
 export default async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: string; page?: string }> }) {
   const { status = '', page = '1' } = await searchParams;
   const url = (s: string, p: string | number) => `?${new URLSearchParams({ ...(s && { status: s }), page: String(p) })}`;
-  const found = (await adminApi<{ items: AdminOrder[]; total: number; page: number; pages: number }>(`/orders${url(status, page)}`)) ?? { items: [], total: 0, page: 1, pages: 1 };
+  const found = (await adminApi<{ items: Order[]; total: number; page: number; pages: number }>(`/orders${url(status, page)}`)) ?? { items: [], total: 0, page: 1, pages: 1 };
   return (
     <>
       <h1 className="text-3xl sm:text-4xl">Commandes</h1>

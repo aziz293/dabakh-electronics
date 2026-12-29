@@ -4,13 +4,13 @@ import { Pause, Play } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { money } from '@/lib/format';
-import type { BestProduct } from '@/lib/types';
+import type { Product } from '@/lib/types';
 import { Device } from './device';
 
 const DELAY = 4500;
 
-/** Les meilleures ventes défilent dans le bouton « power » du logo. Une pression passe au produit suivant. */
-export function Hero({ products }: { products: BestProduct[] }) {
+/** Les produits vedettes défilent dans le bouton « power » du logo. Une pression passe au produit suivant. */
+export function Hero({ products }: { products: Product[] }) {
   const [index, setIndex] = useState(0);
   const [playing, setPlaying] = useState(true);
   const [held, setHeld] = useState(false);
@@ -39,7 +39,7 @@ export function Hero({ products }: { products: BestProduct[] }) {
         </div>
         {product && (
           <div
-            role="group" aria-roledescription="carrousel" aria-label="Meilleures ventes" className="mx-auto w-full max-w-120"
+            role="group" aria-roledescription="carrousel" aria-label="Produits vedettes" className="mx-auto w-full max-w-120"
             onPointerEnter={(event) => event.pointerType === 'mouse' && setHeld(true)} onPointerLeave={() => setHeld(false)}
             onFocus={(event) => event.target.matches(':focus-visible') && setHeld(true)} onBlur={() => setHeld(false)}
           >
@@ -56,7 +56,7 @@ export function Hero({ products }: { products: BestProduct[] }) {
               </Link>
             </div>
             <div className="mt-6 text-center" aria-live={playing && !held ? 'off' : 'polite'}>
-              <p className="text-sm text-white/70">{product.best ? 'Meilleure vente' : 'Notre sélection'}</p>
+              <p className="text-sm text-white/70">Produit vedette</p>
               <Link href={`/produit/${product.slug}`} className="block truncate font-display text-lg font-medium hover:text-sun">{product.name}</Link>
               <p className="font-display text-sun-soft">{money(product.price)}</p>
             </div>

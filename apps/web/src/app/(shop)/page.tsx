@@ -3,9 +3,9 @@ import Link from 'next/link';
 import { Device } from '@/components/device';
 import { Hero } from '@/components/hero';
 import { ProductGrid } from '@/components/product-card';
-import { fee } from '@/lib/format';
+import { money } from '@/lib/format';
 import { api, getCategories } from '@/lib/server';
-import type { BestProduct, ProductPage, Zone } from '@/lib/types';
+import type { ProductPage, Zone } from '@/lib/types';
 
 const CATEGORY_COLOR: Record<string, string> = {
   phone: '#6C8FE0', laptop: '#A9BCD0', tablet: '#E08A9B', headphones: '#23272B', watch: '#7C8F6A', tv: '#1E6F8F', charger: '#F4F6F7',
@@ -21,10 +21,9 @@ function Heading({ title, href, more }: { title: string; href: string; more: str
 }
 
 export default async function Home() {
-  const [categories, featured, best, promos, zones] = await Promise.all([
+  const [categories, featured, promos, zones] = await Promise.all([
     getCategories(),
-    api<ProductPage>('/products?featured=1&limit=12'),
-    api<BestProduct[]>('/products/best'),
+    api<ProductPage>('/products?featured=1&stock=1&limit=12'),
     api<ProductPage>('/products?promo=1&stock=1&limit=4'),
     api<Zone[]>('/delivery-zones'),
   ]);
@@ -36,7 +35,7 @@ export default async function Home() {
 
   return (
     <>
-      <Hero products={best ?? []} />
+      <Hero products={picks.slice(0, 8)} />
 
       <section className="wrap pt-16" aria-labelledby="rayons">
         <h2 id="rayons" className="mb-7 text-3xl sm:text-4xl">Que cherchez-vous ?</h2>
@@ -67,13 +66,13 @@ export default async function Home() {
           <div className="wrap grid gap-8 py-12 lg:grid-cols-[1fr_1.5fr] lg:items-center">
             <div>
               <h2 id="livraison" className="text-3xl sm:text-4xl">La livraison, sans surprise</h2>
-              <p className="mt-3 max-w-sm">Le tarif dépend de votre zone. Payez d’avance par Wave ou Orange Money, ou réglez sur place en venant retirer votre commande.</p>
+              <p className="mt-3 max-w-sm">Le tarif dépend de votre zone. Vous convenez du paiement et de la livraison avec nous, sur WhatsApp.</p>
             </div>
             <dl className="divide-y divide-forest/20">
               {zones.map((zone) => (
                 <div key={zone.id} className="flex flex-wrap items-baseline justify-between gap-x-6 py-3.5">
                   <dt className="font-display text-lg font-medium">{zone.name}</dt>
-                  <dd className="flex gap-6 tabular-nums"><span>{zone.delay}</span><strong className="min-w-28 text-right font-display font-semibold">{fee(zone.fee)}</strong></dd>
+                  <dd className="flex gap-6 tabular-nums"><span>{zone.delay}</span><strong className="min-w-28 text-right font-display font-semibold">{money(zone.fee)}</strong></dd>
                 </div>
               ))}
             </dl>
@@ -83,7 +82,7 @@ export default async function Home() {
 
       {selection.length > 0 && (
         <section className="wrap pt-20">
-          <Heading title="Notre sélection" href="/boutique" more="Toute la boutique" />
+          <Heading title="Nos produits vedettes" href="/boutique" more="Toute la boutique" />
           <ProductGrid products={selection} />
         </section>
       )}

@@ -24,7 +24,7 @@ async function call(path, { method = 'GET', body, cookie } = {}) {
 const login = async () =>
   (await call('/auth/login', { method: 'POST', body: { email: process.env.ADMIN_EMAIL ?? 'admin@dabakh.local', password: process.env.ADMIN_PASSWORD ?? 'dabakh-admin' } })).cookie;
 
-const customer = { customerName: 'Client Test', phone: '77 123 45 67', zone: 'dakar', address: 'Médina, rue 11', paymentMethod: 'wave' };
+const customer = { customerName: 'Client Test', phone: '77 123 45 67' };
 
 async function withProduct(stock, run) {
   const admin = await login();
@@ -58,16 +58,13 @@ test('commande : le serveur calcule les prix, décrémente le stock et le rend s
   withProduct(5, async ({ admin, product, readStock }) => {
     const order = await call('/orders', { method: 'POST', body: { ...customer, items: [{ productId: product.id, quantity: 2, unitPrice: 1 }], total: 1 } });
     assert.equal(order.status, 201);
-    assert.equal(order.data.total, 22000);
+    assert.equal(order.data.total, 20000);
     assert.equal(order.data.phone, '+221771234567');
     assert.equal(await readStock(), 3);
 
-    const { number, id } = order.data;
-    assert.equal((await call('/orders/track', { method: 'POST', body: { number: number.toLowerCase(), phone: '771234567' } })).status, 200);
-    assert.equal((await call('/orders/track', { method: 'POST', body: { number, phone: '770000000' } })).status, 404);
-
+    const { id } = order.data;
     const patch = (status) => call(`/admin/orders/${id}`, { method: 'PATCH', body: { status }, cookie: admin });
-    assert.equal((await patch('delivered')).status, 400);
+    assert.equal((await patch('pending')).status, 400);
     const results = await Promise.all([patch('cancelled'), patch('cancelled')]);
     assert.deepEqual(results.map((r) => r.status).sort(), [200, 400]);
     assert.equal(await readStock(), 5);
@@ -86,12 +83,24 @@ test('commande : pas de survente quand plusieurs clients achètent en même temp
 test('commande : données invalides refusées en français', () =>
   withProduct(1, async ({ product, readStock }) => {
     const items = [{ productId: product.id, quantity: 1 }];
-    for (const bad of [{ phone: '123' }, { zone: 'mars' }, { items: [] }, { items: [{ productId: product.id, quantity: -1 }] }, { address: '' }, { paymentMethod: 'troc' }, { paymentMethod: 'on_site' }]) {
+    for (const bad of [{ phone: '123' }, { items: [] }, { items: [{ productId: product.id, quantity: -1 }] }, { customerName: '' }]) {
       const result = await call('/orders', { method: 'POST', body: { ...customer, items, ...bad } });
       assert.equal(result.status, 400);
       assert.equal(typeof result.data.message, 'string');
     }
     assert.equal(await readStock(), 1);
+  }));
+
+test('commande vendue : compte dans les ventes et ne peut plus changer', () =>
+  withProduct(2, async ({ admin, product, readStock }) => {
+    const stats = async () => (await call('/admin/stats', { cookie: admin })).data;
+    const before = await stats();
+    const { id } = (await call('/orders', { method: 'POST', body: { ...customer, items: [{ productId: product.id, quantity: 1 }] } })).data;
+    const patch = (status) => call(`/admin/orders/${id}`, { method: 'PATCH', body: { status }, cookie: admin });
+    assert.equal((await patch('sold')).data.status, 'sold');
+    assert.equal((await patch('cancelled')).status, 400);
+    assert.equal(await readStock(), 1);
+    assert.equal((await stats()).revenue, before.revenue + 10000);
   }));
 
 test('comptes : inscription, session et historique privé', () =>
@@ -129,34 +138,4 @@ test('administration : produit masqué, prix barré et photos', () =>
     assert.match((await upload(png, 'x.png', admin)).data.url, /^\/api\/uploads\/.+\.png$/);
     assert.equal((await upload('<svg onload=alert(1)>', 'x.png', admin)).status, 400);
     assert.equal((await upload(png, 'x.png')).status, 401);
-  }));
-
-test('paiement : une livraison part payée, un retrait se règle sur place', () =>
-  withProduct(9, async ({ admin, product }) => {
-    const items = [{ productId: product.id, quantity: 9 }];
-    const patch = (id, path, body) => call(`/admin/orders/${id}${path}`, { method: 'PATCH', body, cookie: admin });
-    const isBest = async () => (await call('/products/best')).data.some((p) => p.id === product.id && p.best);
-
-    const delivery = (await call('/orders', { method: 'POST', body: { ...customer, items: [{ ...items[0], quantity: 4 }] } })).data;
-    await patch(delivery.id, '', { status: 'confirmed' });
-    assert.equal((await patch(delivery.id, '', { status: 'shipped' })).status, 400);
-    assert.equal(await isBest(), false);
-    assert.equal((await call(`/admin/orders/${delivery.id}/paid`, { method: 'PATCH', body: { paid: true } })).status, 401);
-    assert.deepEqual((await patch(delivery.id, '/paid', { paid: true })).data.next, ['shipped', 'cancelled']);
-    assert.equal(await isBest(), true);
-    assert.equal((await patch(delivery.id, '', { status: 'shipped' })).status, 200);
-    assert.equal((await patch(delivery.id, '/paid', { paid: false })).status, 400);
-    await patch(delivery.id, '', { status: 'cancelled' });
-    assert.equal(await isBest(), false);
-
-    const { address, ...noAddress } = customer;
-    const pickup = await call('/orders', { method: 'POST', body: { ...noAddress, zone: 'retrait', paymentMethod: 'on_site', items: [{ ...items[0], quantity: 1 }] } });
-    assert.equal(pickup.status, 201);
-    assert.equal(pickup.data.total, 10000);
-    const { id } = pickup.data;
-    await patch(id, '', { status: 'confirmed' });
-    assert.equal((await patch(id, '', { status: 'shipped' })).status, 200);
-    assert.equal((await patch(id, '', { status: 'delivered' })).status, 400);
-    await patch(id, '/paid', { paid: true });
-    assert.equal((await patch(id, '', { status: 'delivered' })).status, 200);
   }));

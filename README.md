@@ -34,15 +34,17 @@ npm test
 
 ## Commandes et paiement
 
-Le client commande sur le site, puis continue sur WhatsApp avec un message prérempli. Livraison : paiement d'avance par Wave ou Orange Money, et la commande ne peut pas partir tant qu'elle n'est pas marquée payée. Retrait : paiement d'avance ou sur place. La bannière montre les produits les plus vendus sur 90 jours (commandes payées), complétés par les produits « Mis en avant ».
+Le client laisse son nom et son numéro dans le panier. La commande est enregistrée dans `/admin`, le stock est réservé, puis WhatsApp s'ouvre avec la commande déjà écrite. Paiement et livraison se règlent dans la conversation. Ensuite, dans `/admin`, marquez la commande « vendue », ou annulez-la pour remettre les articles en stock.
+
+La bannière fait défiler les articles cochés « Produit vedette » et en stock (8 au maximum).
 
 ## Personnaliser
 
 | Quoi | Où |
 | --- | --- |
 | Produits, prix, photos, stocks, commandes | `/admin` |
-| Zones et tarifs de livraison | `apps/api/src/orders/delivery.ts` |
-| Téléphone, WhatsApp, e-mail, adresse | `apps/web/.env.local` (modèle : `.env.example`) |
+| Tarifs de livraison affichés | `apps/api/src/orders/delivery.ts` |
+| Téléphone, WhatsApp, e-mail, adresse | `apps/web/src/lib/site.ts` |
 | Catégories de départ | `apps/api/src/seed/demo-data.ts`, avant le premier démarrage |
 | Couleurs et polices | `apps/web/src/app/globals.css` |
 
@@ -58,5 +60,5 @@ Après un changement d'entité : `npm run migration:generate -w api -- src/migra
 
 ## Pas encore inclus
 
-- Paiement en ligne automatique : le client choisit Wave ou Orange Money, l'encaissement se fait par WhatsApp, puis vous marquez la commande « payée » dans `/admin`.
-- E-mails ou SMS de confirmation, et réinitialisation du mot de passe.
+- Paiement en ligne : l'encaissement se fait par WhatsApp.
+- Réinitialisation du mot de passe client, et alerte si un client n'envoie pas son message WhatsApp.

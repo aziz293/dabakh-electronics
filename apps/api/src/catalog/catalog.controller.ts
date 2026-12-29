@@ -15,10 +15,6 @@ export class CatalogController {
     return this.catalog.search(query);
   }
 
-  @Get('products/best') best() {
-    return this.catalog.best();
-  }
-
   /** Prix et stocks à jour des articles du panier. */
   @Get('products/by-ids') byIds(@Query() { ids }: IdsQueryDto) {
     return this.catalog.byIds(ids);
