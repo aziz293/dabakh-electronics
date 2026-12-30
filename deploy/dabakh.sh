@@ -34,7 +34,12 @@ check_dns() {
 }
 
 shared() { [ -n "$(setting LOCAL_PORT)" ]; }
-listening() { ss -ltnH "sport = :$1" | grep -q .; }
+# Lu dans le noyau (0A : en écoute), sans dépendre d'un outil qui peut manquer.
+listening() {
+  local table
+  table=$(cat /proc/net/tcp /proc/net/tcp6 2>/dev/null) || [ -n "$table" ] || die 'Impossible de lire les ports utilisés.'
+  awk -v port="$(printf ':%04X' "$1")" '$4 == "0A" && substr($2, length($2) - 4) == port { found = 1 } END { exit !found }' <<< "$table"
+}
 
 # Construire le site demande de la mémoire : à court, Linux pourrait arrêter l'autre site.
 check_memory() {
