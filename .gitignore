@@ -9,3 +9,4 @@ dist
 next-env.d.ts
 # Généré par « next dev »
 /apps/web/AGENTS.md
+/dabakh-catalogue.tar.gz

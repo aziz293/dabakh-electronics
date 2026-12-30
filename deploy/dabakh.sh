@@ -1,0 +1,170 @@
+#!/usr/bin/env bash
+# Gestion du site sur le serveur. Sans argument : affiche l'aide.
+set -euo pipefail
+
+DIR=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
+BACKUPS=${BACKUPS:-/var/backups/dabakh}
+KEEP=14
+cd "$DIR"
+
+say() { printf '\n\033[1;32m%s\033[0m\n' "$*"; }
+die() { printf '\n\033[1;31m%s\033[0m\n' "$*" >&2; exit 1; }
+confirm() { local answer; read -rp "$1 (oui/non) " answer </dev/tty; [ "$answer" = oui ]; }
+random() { openssl rand -hex "$1"; }
+installed() { [ -f .env ] || die "Le site n'est pas encore installé. Lancez : $DIR/deploy/dabakh.sh installer"; }
+setting() { sed -n "s/^$1=//p" .env; }
+
+start() {
+  say 'Construction du site (quelques minutes)…'
+  docker compose build
+  docker compose up -d --remove-orphans --wait --wait-timeout 300 || { docker compose logs --tail 40 api web; die 'Le démarrage a échoué. Les dernières lignes ci-dessus donnent la cause.'; }
+  # Caddy ne relit pas sa configuration tout seul.
+  docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile >/dev/null 2>&1 || docker compose restart caddy
+  docker image prune -f >/dev/null
+}
+
+check_dns() {
+  local ip found
+  ip=$(hostname -I | tr ' ' '\n' | grep -m1 -E '^[0-9]+\.') || true
+  found=$(getent ahostsv4 "$1" | awk 'NR==1{print $1}') || true
+  [ "$found" = "$ip" ] && return
+  say "$1 pointe vers « ${found:-rien} », alors que ce serveur est $ip."
+  echo "Chez votre vendeur de domaine, créez deux enregistrements A, pour « @ » et pour « www », vers $ip. Comptez de quelques minutes à quelques heures."
+  confirm 'Continuer quand même ? Le HTTPS ne marchera pas avant.' || exit 1
+}
+
+installer() {
+  [ "$(id -u)" = 0 ] || die 'Lancez cette commande en tant que root.'
+  if [ ! -f .env ]; then
+    local domain email password
+    read -rp 'Nom de domaine, sans https ni www (exemple : dabakh.com) : ' domain </dev/tty
+    domain=$(echo "$domain" | tr 'A-Z' 'a-z' | sed -E 's#^https?://##; s#^www\.##; s#/.*$##; s#[[:space:]]##g')
+    [[ $domain =~ ^([a-z0-9-]+\.)+[a-z]{2,}$ ]] || die 'Ce nom de domaine n’est pas valide.'
+    read -rp 'E-mail de l’administrateur du site : ' email </dev/tty
+    [[ $email =~ ^[A-Za-z0-9._+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$ ]] || die 'Cet e-mail n’est pas valide.'
+    check_dns "$domain"
+    password=$(random 10)
+    install -m 600 /dev/null .env
+    printf 'DOMAIN=%s\nADMIN_EMAIL=%s\nADMIN_PASSWORD=%s\nPOSTGRES_PASSWORD=%s\nJWT_SECRET=%s\n' "$domain" "$email" "$password" "$(random 24)" "$(random 32)" > .env
+  fi
+
+  say 'Installation de Docker et du pare-feu…'
+  export DEBIAN_FRONTEND=noninteractive
+  apt-get update -qq
+  apt-get install -y -qq ca-certificates curl git openssl cron ufw unattended-upgrades >/dev/null
+  if ! docker compose version >/dev/null 2>&1; then
+    . /etc/os-release
+    install -m 0755 -d /etc/apt/keyrings
+    curl -fsSL "https://download.docker.com/linux/$ID/gpg" -o /etc/apt/keyrings/docker.asc
+    chmod a+r /etc/apt/keyrings/docker.asc
+    echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/$ID $VERSION_CODENAME stable" > /etc/apt/sources.list.d/docker.list
+    chmod a+r /etc/apt/sources.list.d/docker.list
+    apt-get update -qq
+    apt-get install -y -qq docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin >/dev/null
+  fi
+  # Le port SSH réel d'abord, pour ne jamais se couper l'accès au serveur.
+  local port
+  for port in $(sshd -T 2>/dev/null | awk '$1=="port"{print $2}' | grep . || echo 22); do ufw allow "$port/tcp" >/dev/null; done
+  ufw allow 80/tcp >/dev/null; ufw allow 443 >/dev/null
+  ufw --force enable >/dev/null
+
+  start
+  ln -sf "$DIR/deploy/dabakh.sh" /usr/local/bin/dabakh
+  install -d -m 700 "$BACKUPS"
+  printf 'PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin\n15 3 * * * root /usr/local/bin/dabakh sauvegarder >> /var/log/dabakh-sauvegarde.log 2>&1\n' > /etc/cron.d/dabakh
+  chmod 644 /etc/cron.d/dabakh
+
+  say 'Le site est en ligne.'
+  echo "Boutique       : https://$(setting DOMAIN)"
+  echo "Administration : https://$(setting DOMAIN)/admin"
+  echo "E-mail         : $(setting ADMIN_EMAIL)"
+  echo "Mot de passe   : $(setting ADMIN_PASSWORD)"
+  echo 'Notez ce mot de passe dans un endroit sûr et ne le partagez pas.'
+}
+
+sauvegarder() {
+  installed
+  local work file
+  install -d -m 700 "$BACKUPS"
+  file="$BACKUPS/dabakh-$(date +%Y-%m-%d-%H%M%S).tar.gz"
+  work=$(mktemp -d "$BACKUPS/.en-cours-XXXXXX")
+  # shellcheck disable=SC2064
+  trap "rm -rf '$work'" EXIT
+  docker compose exec -T db pg_dump -U dabakh -Fc dabakh > "$work/base.dump"
+  docker compose exec -T api tar -C /data -cf - uploads > "$work/photos.tar"
+  tar -C "$work" -czf "$work/archive.tar.gz" base.dump photos.tar
+  mv "$work/archive.tar.gz" "$file"
+  # Garde les plus récentes.
+  find "$BACKUPS" -maxdepth 1 -name 'dabakh-*.tar.gz' | sort -r | tail -n +$((KEEP + 1)) | xargs -r rm -f
+  rm -rf "$work"
+  trap - EXIT
+  echo "Sauvegarde : $file ($(du -h "$file" | cut -f1))"
+}
+
+photos() { docker compose exec -T api tar -C /data --no-same-owner -xf - uploads < "$1"; }
+
+restaurer() {
+  installed
+  [ -f "${1:-}" ] || die "Indiquez une sauvegarde : $(ls "$BACKUPS"/dabakh-*.tar.gz 2>/dev/null || echo aucune)"
+  local archive work
+  archive=$(readlink -f "$1")
+  work=$(mktemp -d)
+  # shellcheck disable=SC2064
+  trap "rm -rf '$work'" EXIT
+  tar -C "$work" -xzf "$archive" base.dump photos.tar || die 'Ce fichier n’est pas une sauvegarde du site.'
+  confirm 'Remplacer les produits, commandes et comptes actuels par ceux de cette sauvegarde ?' || exit 1
+  sauvegarder
+  trap "rm -rf '$work'" EXIT
+  photos "$work/photos.tar"
+  docker compose stop web api
+  docker compose exec -T db pg_restore -U dabakh -d dabakh --clean --if-exists --single-transaction < "$work/base.dump" || { docker compose up -d --wait; die 'La restauration a échoué. Rien n’a été changé.'; }
+  docker compose up -d --wait
+  say 'Sauvegarde restaurée.'
+}
+
+importer() {
+  installed
+  [ -f "${1:-}" ] || die 'Indiquez le fichier créé sur votre Mac : dabakh importer /root/dabakh-catalogue.tar.gz'
+  local archive work
+  archive=$(readlink -f "$1")
+  work=$(mktemp -d)
+  # shellcheck disable=SC2064
+  trap "rm -rf '$work'" EXIT
+  tar -C "$work" -xzf "$archive" catalogue.sql uploads || die 'Ce fichier ne vient pas de « npm run exporter ».'
+  confirm 'Remplacer les produits et les guides du site par ceux de ce fichier ? Les commandes sont gardées.' || exit 1
+  sauvegarder
+  trap "rm -rf '$work'" EXIT
+  tar -C "$work" -cf "$work/photos.tar" uploads
+  photos "$work/photos.tar"
+  docker compose exec -T db psql -U dabakh -d dabakh -q -v ON_ERROR_STOP=1 < "$work/catalogue.sql" || die 'Import refusé. Rien n’a été changé.'
+  say 'Produits, guides et photos importés.'
+}
+
+mise_a_jour() {
+  installed
+  sauvegarder
+  git pull --ff-only
+  # Relit ce script, qui vient peut-être de changer.
+  exec "$DIR/deploy/dabakh.sh" demarrer
+}
+
+case "${1:-}" in
+  installer) installer ;;
+  demarrer) installed; start; say "Site à jour : https://$(setting DOMAIN)" ;;
+  mettre-a-jour) mise_a_jour ;;
+  sauvegarder) sauvegarder ;;
+  restaurer) restaurer "${2:-}" ;;
+  importer) importer "${2:-}" ;;
+  etat) installed; docker compose ps; df -h / ;;
+  journal) installed; docker compose logs --tail 100 "${@:2}" ;;
+  *) cat <<'AIDE'
+Commandes :
+  dabakh mettre-a-jour       récupère la dernière version depuis GitHub
+  dabakh sauvegarder         sauvegarde maintenant (automatique chaque nuit)
+  dabakh restaurer FICHIER   revient à une sauvegarde
+  dabakh importer FICHIER    importe les produits et guides préparés sur votre Mac
+  dabakh etat                état du site et espace disque
+  dabakh journal [api|web]   derniers messages, pour comprendre une erreur
+AIDE
+  ;;
+esac

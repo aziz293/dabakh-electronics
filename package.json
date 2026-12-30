@@ -9,7 +9,8 @@
     "db": "node scripts/dev-db.mjs",
     "build": "npm run build -w api && npm run build -w web",
     "typecheck": "npm run typecheck -w api && npm run typecheck -w web",
-    "test": "npm test -w api"
+    "test": "npm test -w api",
+    "exporter": "node scripts/exporter.mjs"
   },
   "devDependencies": {
     "concurrently": "^10.1.0",

@@ -1,0 +1,54 @@
+# Mise en ligne. Les réglages viennent de .env, créé par « deploy/dabakh.sh installer ».
+name: dabakh
+
+x-commun: &commun
+  restart: unless-stopped
+  logging: { driver: json-file, options: { max-size: 10m, max-file: '3' } }
+
+services:
+  db:
+    <<: *commun
+    image: postgres:18
+    environment: { POSTGRES_USER: dabakh, POSTGRES_DB: dabakh, POSTGRES_PASSWORD: '${POSTGRES_PASSWORD:?}' }
+    volumes: ['db:/var/lib/postgresql']
+    healthcheck: { test: ['CMD', 'pg_isready', '-h', '127.0.0.1', '-U', 'dabakh'], interval: 5s, retries: 20 }
+
+  api:
+    <<: *commun
+    build: { context: ., target: api }
+    depends_on: { db: { condition: service_healthy } }
+    environment:
+      DATABASE_URL: postgres://dabakh:${POSTGRES_PASSWORD:?}@db:5432/dabakh
+      JWT_SECRET: ${JWT_SECRET:?}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:?}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?}
+      SEED_DEMO: 'false'
+      TRUST_PROXY: '1'
+    volumes: ['uploads:/data/uploads']
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:4000/api/categories').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 5s
+      retries: 30
+
+  web:
+    <<: *commun
+    build: { context: ., target: web, args: { NEXT_PUBLIC_SITE_URL: 'https://${DOMAIN:?}' } }
+    depends_on: { api: { condition: service_healthy } }
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:3000/robots.txt').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 5s
+      retries: 30
+
+  # Seule porte d'entrée : certificat HTTPS automatique.
+  caddy:
+    <<: *commun
+    image: caddy:2
+    depends_on: { web: { condition: service_healthy } }
+    environment: { DOMAIN: '${DOMAIN:?}' }
+    ports: ['80:80', '443:443', '443:443/udp']
+    volumes: ['./deploy/Caddyfile:/etc/caddy/Caddyfile:ro', 'caddy:/data']
+
+volumes:
+  db:
+  uploads:
+  caddy:

@@ -83,11 +83,33 @@ Dans `/admin/guides`. Cinq premiers guides sont fournis en brouillon : relisez-l
 
 ## Mettre en production
 
-1. Prévoir une base PostgreSQL et un disque persistant pour les photos (`UPLOAD_DIR`).
-2. Renseigner les variables de `apps/api/.env.example` et `NODE_ENV=production`. L'API refuse de démarrer si `DATABASE_URL`, `JWT_SECRET`, `ADMIN_EMAIL` ou `ADMIN_PASSWORD` manque. Les migrations s'appliquent au démarrage.
-3. Renseigner les variables de `apps/web/.env.example` **avant** `npm run build` : `API_URL` et les `NEXT_PUBLIC_*` sont lues au build.
-4. `npm run build`, puis `npm start -w api` et `npm start -w web`.
-5. Servir le site en HTTPS (la session ne fonctionne pas sans) derrière un reverse proxy qui remplace l'en-tête `X-Forwarded-For`. Ne pas exposer l'API directement.
+Prévu pour un serveur (VPS) Ubuntu ou Debian neuf, avec 4 Go de mémoire ou plus, et un nom de domaine dont les enregistrements A de `@` et `www` pointent vers le serveur. Sur le serveur, en root :
+
+```bash
+apt-get update && apt-get install -y git && git clone https://github.com/aziz293/dabakh-electronics.git /opt/dabakh
+```
+
+```bash
+/opt/dabakh/deploy/dabakh.sh installer
+```
+
+L'installation demande le domaine et l'e-mail de l'administrateur, puis met en place Docker, le pare-feu, le HTTPS automatique (Caddy), le site et une sauvegarde chaque nuit. Le mot de passe administrateur est affiché à la fin. Les réglages et secrets sont dans `/opt/dabakh/.env`, jamais dans Git.
+
+| Commande sur le serveur | Effet |
+| --- | --- |
+| `dabakh mettre-a-jour` | Sauvegarde, récupère la dernière version, reconstruit et relance |
+| `dabakh sauvegarder` | Base et photos dans `/var/backups/dabakh` (14 dernières gardées) |
+| `dabakh restaurer FICHIER` | Revient à une sauvegarde |
+| `dabakh importer FICHIER` | Remplace produits, guides et photos par ceux de `npm run exporter` |
+| `dabakh etat`, `dabakh journal api` | État et derniers messages |
+
+Les sauvegardes sont sur le même serveur : copiez-en régulièrement une ailleurs.
+
+**Changer de domaine :** modifiez `DOMAIN` dans `.env`, puis `dabakh demarrer`. `ADMIN_EMAIL` et `ADMIN_PASSWORD` ne servent qu'à créer le compte, au premier démarrage.
+
+**Transférer le catalogue de votre ordinateur :** avec `npm run dev` lancé, `npm run exporter` crée `dabakh-catalogue.tar.gz` (produits, guides, photos ; ni commandes ni comptes).
+
+**Autre hébergement :** voir `compose.yml` et les fichiers `.env.example`. L'API refuse de démarrer en production sans `DATABASE_URL`, `JWT_SECRET`, `ADMIN_EMAIL` et `ADMIN_PASSWORD`. Le HTTPS est obligatoire pour les sessions, et le proxy doit remplacer `X-Forwarded-For`.
 
 Après un changement d'entité : `npm run migration:generate -w api -- src/migrations/Nom`, puis exporter le fichier dans `src/migrations/index.ts`.
 
