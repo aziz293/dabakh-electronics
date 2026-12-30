@@ -27,15 +27,14 @@ const login = async () =>
 
 const customer = { customerName: 'Client Test', phone: '77 123 45 67' };
 
-async function withProduct(stock, run) {
+async function withProduct(run) {
   const admin = await login();
   const [category] = (await call('/categories')).data;
-  const body = { name: 'Produit de test', brand: 'Test', description: 'Test', price: 10000, oldPrice: null, stock, condition: 'new', warrantyMonths: null, categoryId: category.id, specs: [], images: [], featured: false, active: true };
+  const body = { name: 'Produit de test', brand: 'Test', description: 'Test', price: 10000, oldPrice: null, available: true, condition: 'new', warrantyMonths: null, categoryId: category.id, specs: [], images: [], featured: false, active: true };
   const created = await call('/admin/products', { method: 'POST', body, cookie: admin });
   assert.equal(created.status, 201);
-  const readStock = async () => (await call(`/admin/products/${created.data.id}`, { cookie: admin })).data.stock;
   try {
-    await run({ admin, product: created.data, body, readStock });
+    await run({ admin, product: created.data, body });
   } finally {
     assert.equal((await call(`/admin/products/${created.data.id}`, { method: 'DELETE', cookie: admin })).status, 204);
   }
@@ -55,57 +54,64 @@ test('catalogue : recherche, filtres et entrées invalides', async () => {
   assert.equal((await call('/products/inexistant')).status, 404);
 });
 
-test('commande : le serveur calcule les prix, décrémente le stock et le rend si on annule', () =>
-  withProduct(5, async ({ admin, product, readStock }) => {
+test('commande : le serveur calcule les prix, une seule annulation passe', () =>
+  withProduct(async ({ admin, product }) => {
     const order = await call('/orders', { method: 'POST', body: { ...customer, items: [{ productId: product.id, quantity: 2, unitPrice: 1 }], total: 1 } });
     assert.equal(order.status, 201);
     assert.equal(order.data.total, 20000);
     assert.equal(order.data.phone, '+221771234567');
-    assert.equal(await readStock(), 3);
 
-    const { id } = order.data;
-    const patch = (status) => call(`/admin/orders/${id}`, { method: 'PATCH', body: { status }, cookie: admin });
+    const patch = (status) => call(`/admin/orders/${order.data.id}`, { method: 'PATCH', body: { status }, cookie: admin });
     assert.equal((await patch('pending')).status, 400);
     const results = await Promise.all([patch('cancelled'), patch('cancelled')]);
     assert.deepEqual(results.map((r) => r.status).sort(), [200, 400]);
-    assert.equal(await readStock(), 5);
   }));
 
-test('commande : pas de survente quand plusieurs clients achètent en même temps', () =>
-  withProduct(3, async ({ product, readStock }) => {
-    const results = await Promise.all(
-      Array.from({ length: 10 }, () => call('/orders', { method: 'POST', body: { ...customer, items: [{ productId: product.id, quantity: 1 }] } })),
-    );
-    assert.equal(results.filter((r) => r.status === 201).length, 3);
-    assert.equal(results.filter((r) => r.status === 409).length, 7);
-    assert.equal(await readStock(), 0);
+test('disponibilité : un produit indisponible reste visible mais ne se commande pas', () =>
+  withProduct(async ({ admin, product }) => {
+    const order = (quantity = 1, lines = 1) => call('/orders', { method: 'POST', body: { ...customer, items: Array.from({ length: lines }, () => ({ productId: product.id, quantity })) } });
+    const set = (available, cookie = admin) => call(`/admin/products/${product.id}/availability`, { method: 'PATCH', body: { available }, cookie });
+    const found = async (query) => (await call(`/products?q=Produit de test&limit=48${query}`)).data.items.some(({ id }) => id === product.id);
+    // Aucune quantité limitée, sauf le maximum par article.
+    assert.equal((await order(20)).status, 201);
+    assert.equal((await order(20)).status, 201);
+    assert.equal((await order(20, 2)).status, 400);
+
+    assert.equal((await set(false, null)).status, 401);
+    assert.equal((await set('non')).status, 400);
+    assert.equal((await set(false)).status, 200);
+    assert.equal((await order()).status, 409);
+    assert.equal((await call(`/products/${product.slug}`)).data.product.available, false);
+    assert.deepEqual([await found(''), await found('&available=1')], [true, false]);
+    assert.ok((await call('/admin/stats', { cookie: admin })).data.unavailable.some(({ id }) => id === product.id));
+    await set(true);
+    assert.equal(await found('&available=1'), true);
+    assert.equal((await order()).status, 201);
   }));
 
 test('commande : données invalides refusées en français', () =>
-  withProduct(1, async ({ product, readStock }) => {
+  withProduct(async ({ product }) => {
     const items = [{ productId: product.id, quantity: 1 }];
     for (const bad of [{ phone: '123' }, { items: [] }, { items: [{ productId: product.id, quantity: -1 }] }, { customerName: '' }]) {
       const result = await call('/orders', { method: 'POST', body: { ...customer, items, ...bad } });
       assert.equal(result.status, 400);
       assert.equal(typeof result.data.message, 'string');
     }
-    assert.equal(await readStock(), 1);
   }));
 
 test('commande vendue : compte dans les ventes et ne peut plus changer', () =>
-  withProduct(2, async ({ admin, product, readStock }) => {
+  withProduct(async ({ admin, product }) => {
     const stats = async () => (await call('/admin/stats', { cookie: admin })).data;
     const before = await stats();
     const { id } = (await call('/orders', { method: 'POST', body: { ...customer, items: [{ productId: product.id, quantity: 1 }] } })).data;
     const patch = (status) => call(`/admin/orders/${id}`, { method: 'PATCH', body: { status }, cookie: admin });
     assert.equal((await patch('sold')).data.status, 'sold');
     assert.equal((await patch('cancelled')).status, 400);
-    assert.equal(await readStock(), 1);
     assert.equal((await stats()).revenue, before.revenue + 10000);
   }));
 
 test('comptes : inscription, session et historique privé', () =>
-  withProduct(2, async ({ product }) => {
+  withProduct(async ({ product }) => {
     const email = `test-${crypto.randomUUID()}@exemple.sn`;
     const body = { name: 'Awa Test', email, password: 'motdepasse1', role: 'admin' };
     const registered = await call('/auth/register', { method: 'POST', body });
@@ -125,7 +131,7 @@ test('comptes : inscription, session et historique privé', () =>
   }));
 
 test('administration : produit masqué, prix barré et photos', () =>
-  withProduct(1, async ({ admin, product, body }) => {
+  withProduct(async ({ admin, product, body }) => {
     assert.equal((await call(`/admin/products/${product.id}`, { method: 'PUT', cookie: admin, body: { ...body, oldPrice: 5000 } })).status, 400);
     assert.equal((await call(`/admin/products/${product.id}`, { method: 'PUT', cookie: admin, body: { ...body, active: false } })).status, 200);
     assert.equal((await call(`/products/${product.slug}`)).status, 404);
@@ -160,7 +166,7 @@ test('administration : produit masqué, prix barré et photos', () =>
   }));
 
 test('fiches techniques : modèle, rubriques et PDF', () =>
-  withProduct(1, async ({ admin, product, body }) => {
+  withProduct(async ({ admin, product, body }) => {
     const templates = (await call('/spec-templates')).data;
     assert.ok((await call('/categories')).data.every(({ slug }) => templates[slug]));
     const [category] = (await call('/categories')).data;
@@ -175,7 +181,7 @@ test('fiches techniques : modèle, rubriques et PDF', () =>
   }));
 
 test('reçu : seulement pour une commande vendue', () =>
-  withProduct(1, async ({ admin, product }) => {
+  withProduct(async ({ admin, product }) => {
     const { id } = (await call('/orders', { method: 'POST', body: { ...customer, items: [{ productId: product.id, quantity: 1 }] } })).data;
     const receipt = () => fetch(`${base}/receipts/${id}`);
     assert.equal((await receipt()).status, 404);
@@ -188,8 +194,8 @@ test('reçu : seulement pour une commande vendue', () =>
     assert.equal((await fetch(`${base}/receipts/${crypto.randomUUID()}`)).status, 404);
   }));
 
-test('vente hors site : reçu immédiat, stock, dates et annulation', () =>
-  withProduct(3, async ({ admin, product, readStock }) => {
+test('vente hors site : reçu immédiat, dates et annulation', () =>
+  withProduct(async ({ admin, product }) => {
     const today = new Date().toISOString().slice(0, 10);
     const sell = (extra, cookie = admin) => call('/admin/sales', { method: 'POST', cookie, body: { customerName: 'Client Boutique', soldOn: today, items: [{ productId: product.id, name: `${product.name}, IMEI 123`, unitPrice: 9000, quantity: 2 }, { name: 'Réparation', unitPrice: 5000, quantity: 1 }], ...extra } });
     assert.equal((await sell({}, null)).status, 401);
@@ -197,12 +203,9 @@ test('vente hors site : reçu immédiat, stock, dates et annulation', () =>
     assert.equal(sale.status, 201);
     assert.equal(sale.data.total, 23000);
     assert.equal(sale.data.phone, null);
-    assert.equal(await readStock(), 1);
     const receipt = () => fetch(`${base}/receipts/${sale.data.id}`);
     assert.equal((await receipt()).status, 200);
 
-    assert.equal((await sell({})).status, 409);
-    assert.equal(await readStock(), 1);
     assert.equal((await sell({ soldOn: '2999-01-01' })).status, 400);
     assert.equal((await sell({ soldOn: '2025-02-31' })).status, 400);
     assert.equal((await sell({ phone: '12' })).status, 400);
@@ -214,7 +217,6 @@ test('vente hors site : reçu immédiat, stock, dates et annulation', () =>
     const cancel = (id) => call(`/admin/orders/${id}`, { method: 'PATCH', body: { status: 'cancelled' }, cookie: admin });
     assert.equal((await cancel(sale.data.id)).status, 200);
     assert.equal((await cancel(sale.data.id)).status, 400);
-    assert.equal(await readStock(), 3);
     assert.equal((await receipt()).status, 404);
     await cancel(past.data.id);
 
@@ -241,7 +243,7 @@ test('guides : un brouillon reste privé, puis se publie et se retire', async ()
     assert.equal(again.publishedAt, first);
     assert.equal(again.slug, post.slug);
     const found = (await call(`/posts/${post.slug}`)).data;
-    assert.ok(found.products.length <= 4 && found.products.every((p) => p.category.slug === 'telephones' && p.stock > 0));
+    assert.ok(found.products.length <= 4 && found.products.every((p) => p.category.slug === 'telephones' && p.available));
     assert.equal(await listed(), true);
     await save({ published: false });
     assert.equal(await listed(), false);
@@ -251,7 +253,7 @@ test('guides : un brouillon reste privé, puis se publie et se retire', async ()
 });
 
 test('état et garantie : fiche, filtre et reçu figé à la vente', () =>
-  withProduct(2, async ({ admin, product, body }) => {
+  withProduct(async ({ admin, product, body }) => {
     const save = (extra) => call(`/admin/products/${product.id}`, { method: 'PUT', cookie: admin, body: { ...body, ...extra } });
     assert.equal((await save({ condition: 'cassé' })).status, 400);
     assert.equal((await save({ condition: undefined })).status, 400);
@@ -280,64 +282,45 @@ test('garantie : dernier jour, même en fin de mois', async () => {
   assert.equal(end('2026-11-15', 3), '2027-02-15');
 });
 
-test('couleurs : stock séparé, pas de survente, annulation et total', () =>
-  withProduct(1, async ({ admin, product, body }) => {
+test('couleurs : disponibilité séparée, choix obligatoire et identifiants stables', () =>
+  withProduct(async ({ admin, product, body }) => {
     const save = (colors, extra) => call(`/admin/products/${product.id}`, { method: 'PUT', cookie: admin, body: { ...body, colors, ...extra } });
-    const color = (name, stock, id) => ({ id, name, hex: '#112233', stock, images: [] });
-    assert.equal((await save([color('Noir', 1), color('noir', 1)])).status, 400);
-    assert.equal((await save([{ ...color('Noir', 1), hex: 'red;}' }])).status, 400);
-    const saved = (await save([color('Noir', 3), color('Bleu nuit', 1)], { stock: 99 })).data;
-    assert.equal(saved.stock, 4);
-    const [black, blue] = saved.colors;
-    const read = async () => { const p = (await call(`/admin/products/${product.id}`, { cookie: admin })).data; return [p.stock, ...p.colors.map(({ stock }) => stock)]; };
-    const order = (items) => call('/orders', { method: 'POST', body: { ...customer, items: items.map(([colorId, quantity]) => ({ productId: product.id, colorId, quantity })) } });
+    const color = (name, available, id) => ({ id, name, hex: '#112233', available, images: [] });
+    assert.equal((await save([color('Noir', true), color('noir', true)])).status, 400);
+    assert.equal((await save([{ ...color('Noir', true), hex: 'red;}' }])).status, 400);
+    assert.equal((await save([color('Noir', false)])).status, 400);
+    const [black, blue] = (await save([color('Noir', true), color('Bleu nuit', false)])).data.colors;
+    const order = (ids) => call('/orders', { method: 'POST', body: { ...customer, items: ids.map((colorId) => ({ productId: product.id, colorId, quantity: 1 })) } });
 
-    assert.equal((await order([[undefined, 1]])).status, 400);
-    assert.equal((await order([[crypto.randomUUID(), 1]])).status, 400);
-    assert.equal((await order([[blue.id, 2]])).status, 409);
+    assert.equal((await order([undefined])).status, 400);
+    assert.equal((await order([crypto.randomUUID()])).status, 400);
     // Une ligne impossible annule toute la commande.
-    assert.equal((await order([[black.id, 1], [blue.id, 2]])).status, 409);
-    assert.deepEqual(await read(), [4, 3, 1]);
-
-    const race = await Promise.all(Array.from({ length: 8 }, () => order([[black.id, 1]])));
-    assert.equal(race.filter(({ status }) => status === 201).length, 3);
-    assert.deepEqual(await read(), [1, 0, 1]);
-
-    const last = await order([[blue.id, 1]]);
-    assert.equal(last.data.items[0].name, 'Produit de test, Bleu nuit');
-    const cancel = (id) => call(`/admin/orders/${id}`, { method: 'PATCH', body: { status: 'cancelled' }, cookie: admin });
-    await cancel(last.data.id);
-    await cancel(race.find(({ status }) => status === 201).data.id);
-    assert.deepEqual(await read(), [2, 1, 1]);
+    assert.equal((await order([black.id, blue.id])).status, 409);
+    const { data } = await order([black.id]);
+    assert.equal(data.items[0].name, 'Produit de test, Noir');
 
     // Les couleurs gardent leur identifiant quand on modifie le produit, et restent si on ne les envoie pas.
-    assert.equal((await save([color('Noir intense', 5, black.id), color('Bleu nuit', 1, blue.id)])).data.colors[0].id, black.id);
-    assert.equal((await save(undefined)).data.stock, 6);
+    assert.equal((await save([color('Noir intense', true, black.id), color('Bleu nuit', true, blue.id)])).data.colors[0].id, black.id);
+    assert.equal((await save(undefined)).data.colors.length, 2);
     assert.ok((await call('/products?q=test intense')).data.items.some(({ id }) => id === product.id));
-    const sale = await call('/admin/sales', { method: 'POST', cookie: admin, body: { customerName: 'Client', soldOn: new Date().toISOString().slice(0, 10), items: [{ productId: product.id, colorId: black.id, name: 'Produit de test, Noir intense', unitPrice: 1, quantity: 2 }] } });
-    assert.equal(sale.status, 201);
-    assert.deepEqual(await read(), [4, 3, 1]);
-
-    // Couleur supprimée depuis la vente : le total reste juste.
-    await save([color('Bleu nuit', 1, blue.id)]);
-    await cancel(sale.data.id);
-    assert.deepEqual(await read(), [1, 1]);
+    assert.equal((await order([black.id, blue.id])).data.total, 20000);
   }));
 
-test('capacités : prix et stock par combinaison avec les couleurs', () =>
-  withProduct(1, async ({ admin, product, body }) => {
+test('capacités : prix propre et couleurs proposées', () =>
+  withProduct(async ({ admin, product, body }) => {
     const [black, blue, small, large] = Array.from({ length: 4 }, () => crypto.randomUUID());
-    const color = (id, name) => ({ id, name, hex: '#112233', stock: 0, images: [] });
-    const capacity = (id, name, price, stocks, extra) => ({ id, name, price, stock: 0, stocks, ...extra });
+    const color = (id, name) => ({ id, name, hex: '#112233', available: true, images: [] });
+    const capacity = (id, name, price, without, extra) => ({ id, name, price, available: true, without, ...extra });
     const save = (capacities, colors, extra) => call(`/admin/products/${product.id}`, { method: 'PUT', cookie: admin, body: { ...body, capacities, colors, ...extra } });
     const colors = [color(black, 'Noir'), color(blue, 'Bleu')];
-    const good = [capacity(large, '256 Go', 20000, { [black]: 1 }, { oldPrice: 25000 }), capacity(small, '128 Go', 15000, { [black]: 2, [blue]: 3 })];
+    const good = [capacity(large, '256 Go', 20000, [blue], { oldPrice: 25000 }), capacity(small, '128 Go', 15000, [])];
 
     assert.equal((await save([good[0], { ...good[1], name: '256 GO' }], colors)).status, 400);
     assert.equal((await save([{ ...good[0], oldPrice: 10 }], colors)).status, 400);
-    for (const bad of [-1, 1.5, '3', {}]) assert.equal((await save([{ ...good[0], stocks: { [black]: bad } }], colors)).status, 400);
-    const saved = (await save(good, colors, { price: 1, stock: 99, specs: [{ label: 'Stockage', value: '128 Go' }] })).data;
-    assert.deepEqual([saved.price, saved.oldPrice, saved.stock, saved.colors.map((c) => c.stock)], [15000, null, 6, [3, 3]]);
+    assert.equal((await save([{ ...good[0], without: ['x'] }], colors)).status, 400);
+    assert.equal((await save([{ ...good[0], without: [black, blue] }], colors)).status, 400);
+    const saved = (await save(good, colors, { price: 1, specs: [{ label: 'Stockage', value: '128 Go' }] })).data;
+    assert.deepEqual([saved.price, saved.oldPrice], [15000, null]);
     const { sheet } = (await call(`/products/${product.slug}`)).data;
     assert.deepEqual(sheet.find(({ title }) => title === 'Au choix').specs.map(({ value }) => value), ['256 Go, 128 Go', 'Noir, Bleu']);
     assert.ok(!JSON.stringify(sheet).includes('Stockage'));
@@ -346,21 +329,14 @@ test('capacités : prix et stock par combinaison avec les couleurs', () =>
     assert.equal((await order([[undefined, black, 1]])).status, 400);
     assert.equal((await order([[small, undefined, 1]])).status, 400);
     assert.equal((await order([[large, blue, 1]])).status, 409);
-    const race = await Promise.all(Array.from({ length: 6 }, () => order([[large, black, 1], [small, blue, 1]])));
-    const won = race.filter(({ status }) => status === 201);
-    assert.equal(won.length, 1);
-    assert.equal(won[0].data.total, 35000);
-    assert.deepEqual(won[0].data.items.map(({ name }) => name).sort(), ['Produit de test, 128 Go, Bleu', 'Produit de test, 256 Go, Noir']);
-    const read = async () => { const p = (await call(`/admin/products/${product.id}`, { cookie: admin })).data; return [p.stock, ...p.capacities.map((c) => c.stock), ...p.colors.map((c) => c.stock)]; };
-    assert.deepEqual(await read(), [4, 0, 4, 2, 2]);
-    await call(`/admin/orders/${won[0].data.id}`, { method: 'PATCH', body: { status: 'cancelled' }, cookie: admin });
-    assert.deepEqual(await read(), [6, 1, 5, 3, 3]);
+    const { data } = await order([[large, black, 1], [small, blue, 2]]);
+    assert.equal(data.total, 50000);
+    assert.deepEqual(data.items.map(({ name }) => name).sort(), ['Produit de test, 128 Go, Bleu', 'Produit de test, 256 Go, Noir']);
 
-    // Capacités sans couleurs, puis plus rien : le stock saisi reprend la main.
-    const plain = (await save([{ ...good[1], stock: 7 }], [])).data;
-    assert.deepEqual([plain.stock, plain.capacities[0].stock, plain.price], [7, 7, 15000]);
-    assert.equal((await order([[small, undefined, 2]])).status, 201);
-    assert.deepEqual(await read(), [5, 5]);
-    const none = (await save([], [], { price: 9000, stock: 4 })).data;
-    assert.deepEqual([none.stock, none.price], [4, 9000]);
+    // Une couleur supprimée ne reste pas dans les exclusions, puis une capacité devient indisponible.
+    assert.deepEqual((await save([{ ...good[0], available: false }, good[1]], [colors[0]])).data.capacities[0].without, []);
+    assert.equal((await order([[large, black, 1]])).status, 409);
+    assert.equal((await order([[small, black, 1]])).status, 201);
+    assert.equal((await save([], [], { price: 9000 })).data.price, 9000);
+    assert.equal((await order([[undefined, undefined, 1]])).data.total, 9000);
   }));

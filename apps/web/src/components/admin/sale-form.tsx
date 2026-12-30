@@ -12,7 +12,7 @@ import { receiptLink } from '@/lib/whatsapp';
 import { Field, FormError } from '../field';
 import { TermsFields, termsBody } from './terms-fields';
 
-type Item = Pick<Product, 'id' | 'name' | 'price' | 'stock' | 'condition' | 'warrantyMonths'> & ChoiceIds;
+type Item = Pick<Product, 'id' | 'name' | 'price' | 'condition' | 'warrantyMonths'> & ChoiceIds;
 interface Line { key: number; name: string; price: string; quantity: string; condition: string; months: string }
 
 const emptyLine = (key: number): Line => ({ key, name: '', price: '', quantity: '1', condition: '', months: '' });
@@ -20,7 +20,6 @@ const emptyLine = (key: number): Line => ({ key, name: '', price: '', quantity: 
 export function SaleForm({ products, today }: { products: Item[]; today: string }) {
   const router = useRouter();
   const [lines, setLines] = useState([emptyLine(0)]);
-  const [takeStock, setTakeStock] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [sale, setSale] = useState<Order | null>(null);
@@ -53,7 +52,7 @@ export function SaleForm({ products, today }: { products: Item[]; today: string 
         method: 'POST',
         body: {
           customerName: text('customerName'), phone: text('phone') || undefined, soldOn: text('soldOn'), note: text('note') || undefined,
-          items: lines.map(({ name, price, quantity, condition, months }) => ({ ...termsBody(condition, months), name, unitPrice: Number(price), quantity: Number(quantity), ...(takeStock && { productId: find(name)?.id, colorId: find(name)?.colorId, capacityId: find(name)?.capacityId }) })),
+          items: lines.map(({ name, price, quantity, condition, months }) => ({ ...termsBody(condition, months), name, unitPrice: Number(price), quantity: Number(quantity), productId: find(name)?.id, colorId: find(name)?.colorId, capacityId: find(name)?.capacityId })),
         },
       }));
       window.scrollTo({ top: 0 });
@@ -73,7 +72,7 @@ export function SaleForm({ products, today }: { products: Item[]; today: string 
           {sale.phone && <a href={receiptLink(sale)} target="_blank" rel="noopener noreferrer" className="btn-line">Envoyer sur WhatsApp</a>}
         </div>
         <div className="mt-6 flex flex-wrap gap-x-6">
-          <button type="button" onClick={() => { setSale(null); setLines([emptyLine(0)]); setTakeStock(true); }} className="link min-h-11">Saisir une autre vente</button>
+          <button type="button" onClick={() => { setSale(null); setLines([emptyLine(0)]); }} className="link min-h-11">Saisir une autre vente</button>
           <Link href="/admin/commandes" className="link inline-flex min-h-11 items-center">Voir les commandes</Link>
         </div>
       </section>
@@ -93,9 +92,7 @@ export function SaleForm({ products, today }: { products: Item[]; today: string 
         <p className="mb-4 text-muted">Choisissez un article du catalogue ou écrivez-en un autre. Pour ajouter un numéro IMEI ou de série, écrivez-le après une virgule : « iPhone 16 128 Go, IMEI 35… ».</p>
         <datalist id="catalogue">{products.map(({ name }) => <option key={name} value={name} />)}</datalist>
         <ul className="space-y-4">
-          {lines.map((line, i) => {
-            const product = find(line.name);
-            return (
+          {lines.map((line, i) => (
               <li key={line.key} className="rounded-2xl border border-line p-4">
                 <div className="grid grid-cols-[5.5rem_1fr_auto] items-end gap-3 sm:grid-cols-[1fr_5.5rem_10rem_auto]">
                   <Field label="Article" className="col-span-full sm:col-span-1" list="catalogue" value={line.name} onChange={(event) => rename(line, event.target.value)} required minLength={2} maxLength={200} autoComplete="off" />
@@ -104,13 +101,10 @@ export function SaleForm({ products, today }: { products: Item[]; today: string 
                   <button type="button" disabled={lines.length === 1} onClick={() => setLines(lines.filter(({ key }) => key !== line.key))} aria-label={`Retirer l’article ${i + 1}`} className="grid size-12 place-items-center rounded-full text-muted hover:bg-mist hover:text-alert disabled:invisible"><X className="size-5" /></button>
                 </div>
                 <div className="mt-3 grid grid-cols-2 gap-3"><TermsFields condition={line.condition} months={line.months} onChange={(values) => change(line.key, values)} /></div>
-                {line.name.trim() && <p className="mt-2 text-sm text-muted">{product ? `Au catalogue, ${product.stock} en stock` : 'Hors catalogue, sans effet sur le stock'}</p>}
               </li>
-            );
-          })}
+          ))}
         </ul>
         <button type="button" disabled={lines.length >= 50} onClick={() => setLines([...lines, emptyLine(Math.max(...lines.map(({ key }) => key)) + 1)])} className="btn-line mt-4"><Plus className="size-4" aria-hidden />Ajouter un article</button>
-        <label className="mt-5 flex min-h-11 items-start gap-3"><input type="checkbox" checked={takeStock} onChange={(event) => setTakeStock(event.target.checked)} className="mt-0.5 size-5 shrink-0 accent-green" /><span>Retirer du stock les articles du catalogue<span className="block text-sm text-muted">Décochez si vous avez déjà mis le stock à jour pour cette vente.</span></span></label>
       </fieldset>
       <label className="block"><span className="mb-1.5 block font-medium">Note interne (facultatif)</span><textarea name="note" rows={2} maxLength={500} className="field" /><span className="mt-1.5 block text-sm text-muted">Visible seulement par vous, jamais sur le reçu.</span></label>
       <div>

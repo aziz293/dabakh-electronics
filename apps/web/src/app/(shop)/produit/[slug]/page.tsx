@@ -45,7 +45,7 @@ export default async function ProductDetail({ params, searchParams }: Props & { 
   const jsonLd = {
     '@context': 'https://schema.org', '@type': 'Product', name: product.name, description: product.description, brand: { '@type': 'Brand', name: product.brand },
     image: [...product.images, ...product.colors.flatMap(({ images }) => images)].map((image) => new URL(image, site.url).href),
-    offers: { ...(prices.length > 1 ? { '@type': 'AggregateOffer', lowPrice: Math.min(...prices), highPrice: Math.max(...prices), offerCount: prices.length } : { '@type': 'Offer', price: product.price }), priceCurrency: 'XOF', ...(product.condition && { itemCondition: SCHEMA[product.condition] }), availability: `https://schema.org/${product.stock ? 'InStock' : 'OutOfStock'}`, url: `${site.url}/produit/${product.slug}` },
+    offers: { ...(prices.length > 1 ? { '@type': 'AggregateOffer', lowPrice: Math.min(...prices), highPrice: Math.max(...prices), offerCount: prices.length } : { '@type': 'Offer', price: product.price }), priceCurrency: 'XOF', ...(product.condition && { itemCondition: SCHEMA[product.condition] }), availability: `https://schema.org/${product.available ? 'BackOrder' : 'OutOfStock'}`, url: `${site.url}/produit/${product.slug}` },
   };
 
   return (

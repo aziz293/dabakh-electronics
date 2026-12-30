@@ -18,7 +18,7 @@ export default async function DeliveryPage() {
         <tbody>{zones.map((zone) => <tr key={zone.id} className="border-b border-line"><td className="py-3 pr-3 font-medium">{zone.name}</td><td className="py-3 pr-3">{zone.delay}</td><td className="py-3 text-right whitespace-nowrap">{money(zone.fee)}</td></tr>)}</tbody>
       </table>
       <h2 className="mt-12 mb-3 text-2xl">Comment ça se passe</h2>
-      <p>Passez votre commande sur le site, puis envoyez-la nous sur WhatsApp. Nous y convenons du paiement et de la livraison. Le paiement se fait avant la livraison, ou sur place.</p>
+      <p>Passez votre commande sur le site, puis envoyez-la nous sur WhatsApp. Nous confirmons la disponibilité et le délai, puis nous convenons du paiement et de la livraison. Le paiement se fait avant la livraison, ou sur place.</p>
       <h2 className="mt-12 mb-3 text-2xl">Venir sur place</h2>
       <address className="not-italic">{site.address}</address>
       <div className="mt-8"><WhatsAppButton text="Bonjour, j’ai une question sur la livraison." label="Poser une question sur WhatsApp" /></div>

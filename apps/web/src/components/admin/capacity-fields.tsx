@@ -1,51 +1,25 @@
 'use client';
 
 import { Plus, X } from 'lucide-react';
-import type { ProductCapacity } from '@/lib/types';
+import type { ProductCapacity, ProductColor } from '@/lib/types';
 import { uuid } from '@/lib/uuid';
 import { Field } from '../field';
-import type { ColorDraft } from './color-fields';
 
-export interface CapacityDraft { id: string; name: string; price: string; oldPrice: string; stock: string; stocks: Record<string, string> }
+export type CapacityDraft = Omit<ProductCapacity, 'price' | 'oldPrice'> & { price: string; oldPrice: string };
 
 const COMMON = ['64 Go', '128 Go', '256 Go', '512 Go', '1 To'];
-const text = (value: number | null) => String(value ?? '');
 
 export const capacityDrafts = (capacities: ProductCapacity[] = []): CapacityDraft[] =>
-  capacities.map(({ id, name, price, oldPrice, stock, stocks }) => ({ id, name, price: text(price), oldPrice: text(oldPrice), stock: text(stock), stocks: Object.fromEntries(Object.entries(stocks).map(([color, count]) => [color, text(count)])) }));
+  capacities.map(({ price, oldPrice, ...capacity }) => ({ ...capacity, price: String(price), oldPrice: String(oldPrice ?? '') }));
 
-/** Stock d'une combinaison. La première capacité, ou la première couleur, reprend le stock déjà saisi. */
-export function cell(capacity: CapacityDraft, color: ColorDraft, capacities: CapacityDraft[], colors: ColorDraft[]) {
-  return capacity.stocks[color.id] ?? (colors.length === 1 ? capacity.stock : capacities.length === 1 ? color.stock : '0');
-}
+export const capacitiesBody = (capacities: CapacityDraft[]) =>
+  capacities.map(({ price, oldPrice, ...capacity }) => ({ ...capacity, price: Number(price), oldPrice: oldPrice ? Number(oldPrice) : null }));
 
-export const capacityTotal = (capacity: CapacityDraft, capacities: CapacityDraft[], colors: ColorDraft[]) =>
-  colors.length ? colors.reduce((sum, color) => sum + (Number(cell(capacity, color, capacities, colors)) || 0), 0) : Number(capacity.stock) || 0;
-
-/** Écrit les stocks affichés par défaut, qui dépendent du nombre de couleurs et de capacités, avant de changer ce nombre. */
-export const freezeStocks = (capacities: CapacityDraft[], colors: ColorDraft[]): CapacityDraft[] =>
-  capacities.map((capacity) => ({
-    ...capacity,
-    stock: colors.length ? String(capacityTotal(capacity, capacities, colors)) : capacity.stock,
-    stocks: Object.fromEntries(colors.map((color) => [color.id, cell(capacity, color, capacities, colors)])),
-  }));
-
-export const capacitiesBody = (capacities: CapacityDraft[], colors: ColorDraft[]) =>
-  capacities.map((capacity) => ({
-    id: capacity.id, name: capacity.name, price: Number(capacity.price), oldPrice: capacity.oldPrice ? Number(capacity.oldPrice) : null,
-    stock: capacityTotal(capacity, capacities, colors),
-    stocks: Object.fromEntries(colors.map((color) => [color.id, Number(cell(capacity, color, capacities, colors))])),
-  }));
-
-export function CapacityFields({ capacities, colors, onChange, first }: { capacities: CapacityDraft[]; colors: ColorDraft[]; onChange: (update: (current: CapacityDraft[]) => CapacityDraft[]) => void; first: () => Pick<CapacityDraft, 'price' | 'oldPrice' | 'stock'> }) {
+/** first : prix déjà saisi pour le produit, repris par la première capacité ajoutée. */
+export function CapacityFields({ capacities, colors, onChange, first }: { capacities: CapacityDraft[]; colors: ProductColor[]; onChange: (update: (current: CapacityDraft[]) => CapacityDraft[]) => void; first: Pick<CapacityDraft, 'price' | 'oldPrice'> }) {
   const change = (id: string, values: Partial<CapacityDraft>) => onChange((current) => current.map((capacity) => (capacity.id === id ? { ...capacity, ...values } : capacity)));
-  const add = (name: string) => {
-    const start = capacities.length ? { price: '', oldPrice: '', stock: '0' } : first();
-    onChange((current) => [
-      ...freezeStocks(current, colors),
-      { id: uuid(), name, ...start, stocks: current.length ? Object.fromEntries(colors.map((color) => [color.id, '0'])) : {} },
-    ]);
-  };
+  const add = (name: string) => onChange((current) => [...current, { id: uuid(), name, available: true, without: [], ...(current.length ? { price: '', oldPrice: '' } : first) }]);
+  const toggle = ({ id, without }: CapacityDraft, color: string) => change(id, { without: without.includes(color) ? without.filter((other) => other !== color) : [...without, color] });
   const free = COMMON.filter((name) => !capacities.some((capacity) => capacity.name.trim().toLowerCase() === name.toLowerCase()));
   const chip = 'inline-flex min-h-11 items-center gap-2 rounded-full border border-line px-4 hover:border-green hover:text-green';
 
@@ -60,13 +34,17 @@ export function CapacityFields({ capacities, colors, onChange, first }: { capaci
               <Field label="Capacité" value={capacity.name} onChange={(event) => change(capacity.id, { name: event.target.value })} required maxLength={40} placeholder="128 Go" className="max-sm:col-span-2" />
               <Field label="Prix (F CFA)" type="number" min={1} step={1} value={capacity.price} onChange={(event) => change(capacity.id, { price: event.target.value })} required className="max-sm:row-start-2" />
               <Field label="Ancien prix" type="number" min={1} step={1} value={capacity.oldPrice} onChange={(event) => change(capacity.id, { oldPrice: event.target.value })} className="max-sm:row-start-2" />
-              <button type="button" onClick={() => window.confirm(`Retirer la capacité « ${capacity.name} » et son stock ?`) && onChange((current) => current.filter(({ id }) => id !== capacity.id))} aria-label={`Retirer la capacité ${capacity.name}`} className="grid size-12 place-items-center rounded-full text-muted hover:bg-mist hover:text-alert max-sm:col-start-3 max-sm:row-start-1"><X className="size-5" /></button>
+              <button type="button" onClick={() => window.confirm(`Retirer la capacité « ${capacity.name} » ?`) && onChange((current) => current.filter(({ id }) => id !== capacity.id))} aria-label={`Retirer la capacité ${capacity.name}`} className="grid size-12 place-items-center rounded-full text-muted hover:bg-mist hover:text-alert max-sm:col-start-3 max-sm:row-start-1"><X className="size-5" /></button>
             </div>
-            <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
-              {colors.length
-                ? colors.map((color) => <Field key={color.id} label={`Stock ${color.name || 'sans nom'}`} type="number" min={0} step={1} value={cell(capacity, color, capacities, colors)} onChange={(event) => change(capacity.id, { stocks: { ...capacity.stocks, [color.id]: event.target.value } })} required />)
-                : <Field label="Stock" type="number" min={0} step={1} value={capacity.stock} onChange={(event) => change(capacity.id, { stock: event.target.value })} required />}
-            </div>
+            <label className="mt-3 flex min-h-11 items-center gap-3"><input type="checkbox" checked={capacity.available} onChange={(event) => change(capacity.id, { available: event.target.checked })} className="size-5 accent-green" />Disponible</label>
+            {capacity.available && colors.length > 0 && (
+              <fieldset className="mt-1">
+                <legend className="text-muted">Couleurs proposées dans cette capacité</legend>
+                <div className="flex flex-wrap gap-x-6">
+                  {colors.map((color) => <label key={color.id} className="flex min-h-11 items-center gap-2.5"><input type="checkbox" checked={!capacity.without.includes(color.id)} onChange={() => toggle(capacity, color.id)} className="size-5 accent-green" />{color.name || 'Sans nom'}</label>)}
+                </div>
+              </fieldset>
+            )}
           </li>
         ))}
       </ul>

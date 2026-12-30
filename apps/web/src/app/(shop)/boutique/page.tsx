@@ -5,7 +5,7 @@ import { ProductGrid } from '@/components/product-card';
 import { api, getCategories } from '@/lib/server';
 import type { ProductPage } from '@/lib/types';
 
-const KEYS = ['q', 'category', 'brand', 'condition', 'min', 'max', 'promo', 'stock', 'sort', 'page'];
+const KEYS = ['q', 'category', 'brand', 'condition', 'min', 'max', 'promo', 'available', 'sort', 'page'];
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
 async function heading(searchParams: Props['searchParams']) {

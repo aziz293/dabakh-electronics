@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { CONDITION, warranty } from '@/lib/format';
 import type { Product } from '@/lib/types';
 import { priceFrom } from '@/lib/variants';
+import { AvailableToggle } from './available-toggle';
 import { ProductVisual } from '../product-visual';
 
 export function ProductTable({ products }: { products: Product[] }) {
@@ -18,7 +19,7 @@ export function ProductTable({ products }: { products: Product[] }) {
       <input type="search" value={filter} onChange={(event) => setFilter(event.target.value)} aria-label="Filtrer les produits" placeholder="Nom, marque ou catégorie" className="field mb-5 max-w-md" />
       <div className="overflow-x-auto">
         <table className="w-full min-w-200 text-left">
-          <thead className="text-muted"><tr className="border-b border-line *:py-2.5 *:pr-4 *:font-normal"><th>Produit</th><th>Catégorie</th><th>État et garantie</th><th className="text-right">Prix</th><th className="text-right">Stock</th><th>Affichage</th></tr></thead>
+          <thead className="text-muted"><tr className="border-b border-line *:py-2.5 *:pr-4 *:font-normal"><th>Produit</th><th>Catégorie</th><th>État et garantie</th><th className="text-right">Prix</th><th>Disponibilité</th><th>Affichage</th></tr></thead>
           <tbody>
             {shown.map((product) => (
               <tr key={product.id} className="border-b border-line *:py-2.5 *:pr-4 hover:bg-mist/60">
@@ -26,7 +27,7 @@ export function ProductTable({ products }: { products: Product[] }) {
                 <td className="text-muted">{product.category.name}</td>
                 <td>{product.condition ? [CONDITION[product.condition], product.warrantyMonths !== null && warranty(product.warrantyMonths).toLowerCase()].filter(Boolean).join(', ') : <span className="font-medium text-alert">À préciser</span>}</td>
                 <td className="text-right whitespace-nowrap tabular-nums">{priceFrom(product)}</td>
-                <td className={`text-right tabular-nums ${product.stock ? '' : 'font-medium text-alert'}`}>{product.stock}</td>
+                <td><AvailableToggle key={String(product.available)} product={product} /></td>
                 <td>{product.active ? 'En ligne' : <span className="text-muted">Masqué</span>}</td>
               </tr>
             ))}

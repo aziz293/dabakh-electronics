@@ -1,4 +1,4 @@
-import { Check, Column, CreateDateColumn, Entity, Index, ManyToOne, PrimaryGeneratedColumn, type Relation } from 'typeorm';
+import { Column, CreateDateColumn, Entity, Index, ManyToOne, PrimaryGeneratedColumn, type Relation } from 'typeorm';
 import type { Condition } from '../catalog/condition.js';
 import { Category } from './category.entity.js';
 
@@ -7,12 +7,12 @@ export interface Spec {
   value: string;
 }
 
-/** Couleur au choix du client, avec son propre stock et ses propres photos. */
+/** Couleur au choix du client, avec ses propres photos. */
 export interface ProductColor {
   id: string;
   name: string;
   hex: string;
-  stock: number;
+  available: boolean;
   images: string[];
 }
 
@@ -22,13 +22,12 @@ export interface ProductCapacity {
   name: string;
   price: number;
   oldPrice: number | null;
-  stock: number;
-  /** Stock par couleur (identifiant → unités), vide si le produit n'a pas de couleurs. */
-  stocks: Record<string, number>;
+  available: boolean;
+  /** Couleurs (identifiants) qui n'existent pas ou plus dans cette capacité. */
+  without: string[];
 }
 
 @Entity('products')
-@Check('stock_positif', '"stock" >= 0')
 export class Product {
   @PrimaryGeneratedColumn('uuid') id: string;
   @Column('varchar', { unique: true }) slug: string;
@@ -38,8 +37,8 @@ export class Product {
   /** Prix en francs CFA, toujours entiers. */
   @Column('int') price: number;
   @Column('int', { nullable: true }) oldPrice: number | null;
-  /** Avec des couleurs ou des capacités, toujours égal à la somme de leurs stocks (voir catalog/variants.ts). */
-  @Column('int', { default: 0 }) stock: number;
+  /** Les articles sont pris chez les fournisseurs : pas de quantité, seulement disponible ou non. */
+  @Column('boolean', { default: true }) available: boolean;
   @Column('jsonb', { default: [] }) colors: ProductColor[];
   @Column('jsonb', { default: [] }) capacities: ProductCapacity[];
   @Column('varchar', { nullable: true }) condition: Condition | null;

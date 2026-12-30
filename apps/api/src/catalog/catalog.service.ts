@@ -8,7 +8,7 @@ import { Product } from '../entities/product.entity.js';
 import type { Condition } from './condition.js';
 import { specSheet } from './spec-sheets.js';
 import { productSheetPdf } from '../pdf/product-sheet.js';
-import { syncTotals } from './variants.js';
+import { choiceAvailable, syncPrice } from './variants.js';
 import type { ProductDto, ProductQueryDto } from './catalog.dto.js';
 
 const SEARCH_TEXT = `lower(translate(concat_ws(' ', p.name, p.brand, c.name, p.description, (SELECT string_agg(x->>'name', ' ') FROM jsonb_array_elements(p.colors || p.capacities) x)), 'àâäçéèêëîïôöùûüÀÂÄÇÉÈÊËÎÏÔÖÙÛÜ', 'aaaceeeeiioouuuaaaceeeeiioouuu'))`;
@@ -106,6 +106,12 @@ export class CatalogService {
     return this.apply(await this.byId(id), dto);
   }
 
+  async setAvailable(id: string, available: boolean) {
+    const { affected } = await this.products.update({ id }, { available });
+    if (!affected) throw new NotFoundException('Produit introuvable.');
+    return { id, available };
+  }
+
   async remove(id: string) {
     await this.products.delete({ id });
   }
@@ -125,17 +131,13 @@ export class CatalogService {
     }
     if (capacities) {
       distinct(capacities, 'Deux capacités portent le même nom.');
-      product.capacities = capacities.map(({ id, oldPrice, stocks, ...capacity }) => {
+      product.capacities = capacities.map(({ id, oldPrice, without, ...capacity }) => {
         if (oldPrice && oldPrice <= capacity.price) throw new BadRequestException(`${capacity.name} : l’ancien prix doit être supérieur au prix de vente.`);
-        const checked = Object.fromEntries(product.colors.map((color) => {
-          const stock = stocks?.[color.id] ?? 0;
-          if (!Number.isInteger(stock) || Number(stock) < 0 || Number(stock) > 100_000) throw new BadRequestException(`Stock invalide : ${capacity.name}, ${color.name}.`);
-          return [color.id, Number(stock)];
-        }));
-        return { ...capacity, id: id ?? randomUUID(), oldPrice: oldPrice ?? null, stocks: checked };
+        return { ...capacity, id: id ?? randomUUID(), oldPrice: oldPrice ?? null, without: product.colors.flatMap((color) => (without.includes(color.id) ? color.id : [])) };
       });
     }
-    syncTotals(product);
+    if (!choiceAvailable({ ...product, available: true }, {})) throw new BadRequestException('Aucune version n’est disponible. Laissez-en au moins une, et indiquez plutôt que le produit entier est indisponible.');
+    syncPrice(product);
     if (product.colors.length) product.color = product.colors[0].hex;
     if (categoryChanged) product.illustration = category.illustration;
     return this.products.save(product);
@@ -152,7 +154,7 @@ export class CatalogService {
     const builder = this.products.createQueryBuilder('p').innerJoinAndSelect('p.category', 'c').where('p.active');
     if (query.category) builder.andWhere('c.slug = :category', { category: query.category });
     if (query.promo) builder.andWhere('p."oldPrice" IS NOT NULL');
-    if (query.stock) builder.andWhere('p.stock > 0');
+    if (query.available) builder.andWhere('p.available');
     if (query.featured) builder.andWhere('p.featured');
     // Chaque mot doit se trouver dans le nom, la marque, la catégorie ou la description, avec ou sans accents.
     (query.q ?? '').split(/\s+/).filter(Boolean).slice(0, 8).forEach((word, i) => {

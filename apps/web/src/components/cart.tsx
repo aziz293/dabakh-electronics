@@ -9,7 +9,7 @@ import { choiceIds, findChoice, inChoice, isComplete } from '@/lib/variants';
 
 export interface CartLine { id: string; colorId?: string; capacityId?: string; quantity: number }
 export type CartKey = Omit<CartLine, 'quantity'>;
-export type CartItem = Pick<Product, 'id' | 'name' | 'stock'> & CartKey;
+export type CartItem = Pick<Product, 'id' | 'name' | 'available'> & CartKey;
 const same = (a: CartKey, b: CartKey) => a.id === b.id && a.colorId === b.colorId && a.capacityId === b.capacityId;
 interface Cart {
   /** Faux tant que le panier enregistré n'a pas été lu. */
@@ -68,10 +68,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     count: lines.reduce((sum, line) => sum + line.quantity, 0),
     replace,
     setQuantity: (item, quantity) => replace(quantity > 0 ? lines.map((line) => (same(line, item) ? { ...line, quantity } : line)) : lines.filter((line) => !same(line, item))),
-    add: ({ id, colorId, capacityId, name, stock }, quantity) => {
+    add: ({ id, colorId, capacityId, name }, quantity) => {
       const item = { id, colorId, capacityId };
       const current = lines.find((line) => same(line, item))?.quantity ?? 0;
-      const next = Math.min(current + quantity, stock, MAX_QUANTITY);
+      const next = Math.min(current + quantity, MAX_QUANTITY);
       if (next === current) { setNotice(`Quantité maximale déjà dans le panier : ${name}`); return false; }
       replace(current ? lines.map((line) => (same(line, item) ? { ...item, quantity: next } : line)) : [...lines, { ...item, quantity: next }]);
       setNotice(`Ajouté au panier : ${name}`);
@@ -102,7 +102,7 @@ export function useCart() {
   return cart;
 }
 
-/** Panier avec prix et stocks à jour. Les quantités impossibles sont corrigées et signalées. */
+/** Panier avec prix et disponibilité à jour. Les articles qu'on ne peut plus commander sont retirés et signalés. */
 export function useCartDetails() {
   const { ready, lines, replace } = useCart();
   const [products, setProducts] = useState<Product[] | null>(null);
@@ -126,10 +126,8 @@ export function useCartDetails() {
           if (base && !isComplete(base, choice)) { messages.push(`${base.name} : les options ont changé, choisissez-le à nouveau. L’article a été retiré.`); return []; }
           const product = base && inChoice(base, choice);
           if (!product) { messages.push('Un article qui n’est plus en vente a été retiré.'); return []; }
-          if (!product.stock) { messages.push(`${product.name} est en rupture : article retiré.`); return []; }
-          const max = Math.min(product.stock, MAX_QUANTITY);
-          if (line.quantity > max) messages.push(`${product.name} : quantité ramenée à ${max}, le stock restant.`);
-          return [{ id: line.id, ...choiceIds(choice), quantity: Math.min(line.quantity, max) }];
+          if (!product.available) { messages.push(`${product.name} n’est plus disponible : article retiré.`); return []; }
+          return [{ id: line.id, ...choiceIds(choice), quantity: Math.min(line.quantity, MAX_QUANTITY) }];
         });
         setProducts(found);
         if (messages.length) { setChanges(messages); replace(next); }

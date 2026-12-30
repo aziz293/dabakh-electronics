@@ -1,5 +1,5 @@
 import { Transform, Type } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsBoolean, IsHexColor, IsIn, IsInt, IsObject, IsOptional, IsString, IsUUID, Length, Matches, Max, Min, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsBoolean, IsHexColor, IsIn, IsInt, IsOptional, IsString, IsUUID, Length, Matches, Max, Min, ValidateNested } from 'class-validator';
 import { trim } from '../common.js';
 import { CONDITIONS, type Condition } from './condition.js';
 
@@ -16,7 +16,7 @@ export class ProductQueryDto {
   @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(2_000_000_000) min?: number;
   @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(2_000_000_000) max?: number;
   @IsOptional() @IsIn(['1']) promo?: string;
-  @IsOptional() @IsIn(['1']) stock?: string;
+  @IsOptional() @IsIn(['1']) available?: string;
   @IsOptional() @IsIn(['1']) featured?: string;
   @IsOptional() @IsIn(SORTS) sort?: (typeof SORTS)[number];
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(10_000) page?: number;
@@ -38,7 +38,7 @@ export class ColorDto {
   @IsOptional() @IsUUID('4') id?: string;
   @Transform(trim) @IsString() @Length(1, 40, { message: 'Donnez un nom à chaque couleur.' }) name: string;
   @Matches(/^#[\da-f]{6}$/i, { message: 'Teinte invalide.' }) hex: string;
-  @IsInt({ message: 'Indiquez le stock de chaque couleur.' }) @Min(0, { message: 'Le stock ne peut pas être négatif.' }) @Max(100_000) stock: number;
+  @IsBoolean() available: boolean;
   @IsArray() @ArrayMaxSize(8, { message: '8 photos maximum par couleur.' }) @Matches(PHOTO, { each: true }) images: string[];
 }
 
@@ -47,9 +47,12 @@ export class CapacityDto {
   @Transform(trim) @IsString() @Length(1, 40, { message: 'Donnez un nom à chaque capacité.' }) name: string;
   @IsInt({ message: 'Indiquez le prix de chaque capacité.' }) @Min(1, { message: 'Le prix doit être supérieur à 0.' }) @Max(100_000_000) price: number;
   @IsOptional() @IsInt({ message: 'L’ancien prix doit être un nombre entier.' }) @Min(1) @Max(100_000_000) oldPrice?: number | null;
-  /** Ignoré si le produit a des couleurs. */
-  @IsInt({ message: 'Indiquez le stock de chaque capacité.' }) @Min(0, { message: 'Le stock ne peut pas être négatif.' }) @Max(100_000) stock: number;
-  @IsOptional() @IsObject() stocks?: Record<string, unknown>;
+  @IsBoolean() available: boolean;
+  @IsArray() @ArrayMaxSize(12) @IsUUID('4', { each: true }) without: string[];
+}
+
+export class AvailabilityDto {
+  @IsBoolean() available: boolean;
 }
 
 export class ProductDto {
@@ -58,7 +61,7 @@ export class ProductDto {
   @Transform(trim) @IsString() @Length(1, 5000, { message: 'Ajoutez une description.' }) description: string;
   @IsInt({ message: 'Le prix doit être un nombre entier.' }) @Min(1, { message: 'Le prix doit être supérieur à 0.' }) @Max(100_000_000) price: number;
   @IsOptional() @IsInt({ message: 'L’ancien prix doit être un nombre entier.' }) @Min(1) @Max(100_000_000) oldPrice: number | null;
-  @IsInt({ message: 'Le stock doit être un nombre entier.' }) @Min(0, { message: 'Le stock ne peut pas être négatif.' }) @Max(100_000) stock: number;
+  @IsBoolean() available: boolean;
   @IsIn(CONDITIONS, { message: 'Choisissez l’état du produit.' }) condition: Condition;
   @IsOptional() @IsInt() @Min(0) @Max(120) warrantyMonths?: number | null;
   @IsUUID('4', { message: 'Choisissez une catégorie.' }) categoryId: string;

@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { IsNull, MoreThan, Not, Repository } from 'typeorm';
+import { IsNull, Not, Repository } from 'typeorm';
 import { slugify } from '../common.js';
 import { Category } from '../entities/category.entity.js';
 import { Post } from '../entities/post.entity.js';
@@ -26,7 +26,7 @@ export class PostsService {
     const post = await this.posts.findOneBy({ slug, publishedAt: Not(IsNull()) });
     if (!post) throw new NotFoundException('Guide introuvable.');
     const products = post.categorySlug
-      ? await this.products.find({ where: { active: true, stock: MoreThan(0), category: { slug: post.categorySlug } }, order: { featured: 'DESC', createdAt: 'DESC' }, take: 4 })
+      ? await this.products.find({ where: { active: true, available: true, category: { slug: post.categorySlug } }, order: { featured: 'DESC', createdAt: 'DESC' }, take: 4 })
       : [];
     return { post, products };
   }

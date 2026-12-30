@@ -7,7 +7,7 @@ import { type CartItem, MAX_QUANTITY, useCart } from './cart';
 
 export function QuickAdd({ product }: { product: CartItem }) {
   const { add } = useCart();
-  if (!product.stock) return null;
+  if (!product.available) return null;
   return (
     <button type="button" onClick={(event) => { if (add(product, 1)) flyToCart(event.currentTarget); }} aria-label={`Ajouter ${product.name} au panier`} className="relative z-10 grid size-10 shrink-0 place-items-center rounded-full bg-sun sm:size-11 text-forest transition hover:bg-forest hover:text-sun active:scale-90">
       <Plus className="size-5" strokeWidth={2.5} />
@@ -29,10 +29,10 @@ export function Quantity({ value, max, onChange, label }: { value: number; max: 
 export function AddToCart({ product }: { product: CartItem }) {
   const { add } = useCart();
   const [quantity, setQuantity] = useState(1);
-  if (!product.stock) return <button type="button" disabled className="btn-green w-full">En rupture de stock</button>;
+  if (!product.available) return <button type="button" disabled className="btn-green w-full">Indisponible pour le moment</button>;
   return (
     <div className="flex flex-wrap gap-3">
-      <Quantity value={quantity} max={Math.min(product.stock, MAX_QUANTITY)} onChange={setQuantity} label="Quantité" />
+      <Quantity value={quantity} max={MAX_QUANTITY} onChange={setQuantity} label="Quantité" />
       <button type="button" onClick={(event) => { if (add(product, quantity)) flyToCart(event.currentTarget); }} className="btn-sun flex-1"><ShoppingBag className="size-5" aria-hidden />Ajouter au panier</button>
     </div>
   );

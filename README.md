@@ -22,7 +22,7 @@ Lancez cette commande **à la racine** : elle démarre la base, l'API, puis le s
 - Boutique : http://localhost:3000
 - Administration : http://localhost:3000/admin (`admin@dabakh.local` / `dabakh-admin`, en développement seulement)
 
-Au premier démarrage, la base est créée avec 23 produits de démonstration. **Prix, stocks et descriptions sont des exemples.** Pour repartir de zéro, arrêtez le serveur et supprimez `.data/`.
+Au premier démarrage, la base est créée avec 23 produits de démonstration. **Prix et descriptions sont des exemples.** Pour repartir de zéro, arrêtez le serveur et supprimez `.data/`.
 
 **Erreur « L’API ne répond pas » ou `ECONNREFUSED ...:4000` :** l'API est arrêtée. Vérifiez que `npm run dev` est lancé à la racine et non dans `apps/web`, puis cherchez la première erreur dans les lignes `[db]` et `[api]`. Causes fréquentes : port 4000 ou 5433 déjà utilisé, ou `DATABASE_URL` incorrecte dans `apps/api/.env`.
 
@@ -34,9 +34,11 @@ npm test
 
 ## Commandes et paiement
 
-Le client laisse son nom et son numéro dans le panier. La commande est enregistrée dans `/admin`, le stock est réservé, puis WhatsApp s'ouvre avec la commande déjà écrite. Paiement et livraison se règlent dans la conversation. Ensuite, dans `/admin`, marquez la commande « vendue », ou annulez-la pour remettre les articles en stock.
+Le client laisse son nom et son numéro dans le panier. La commande est enregistrée dans `/admin`, puis WhatsApp s'ouvre avec la commande déjà écrite. Paiement et livraison se règlent dans la conversation. Ensuite, dans `/admin`, marquez la commande « vendue », ou annulez-la.
 
-La bannière fait défiler les articles cochés « Produit vedette » et en stock (8 au maximum).
+Il n'y a pas de quantité en stock : les articles sont pris chez les fournisseurs. Un produit, une couleur ou une capacité est « disponible » ou « indisponible ». Le réglage rapide est dans la liste des produits.
+
+La bannière fait défiler les articles cochés « Produit vedette » et disponibles (8 au maximum).
 
 ## Fiches, comparateur, partage et reçus
 
@@ -51,11 +53,11 @@ Tout est dans `apps/web/src/lib/motion.ts` (relief, vol vers le panier, appariti
 
 ## Couleurs
 
-Un produit peut avoir jusqu'à 12 couleurs, chacune avec sa teinte, ses photos et son stock. Le stock du produit est alors la somme de celui des couleurs. Un clic sur une pastille change les photos, ou l'illustration s'il n'y en a aucune.
+Un produit peut avoir jusqu'à 12 couleurs, chacune avec sa teinte et ses photos. Un clic sur une pastille change les photos, ou l'illustration s'il n'y en a aucune.
 
 ## Capacités
 
-Un produit peut avoir jusqu'à 8 capacités, chacune avec son prix. S'il a aussi des couleurs, le stock se saisit pour chaque combinaison. La boutique affiche « Dès » suivi du prix le plus bas, qui sert aussi au tri et aux filtres (`apps/api/src/catalog/variants.ts`).
+Un produit peut avoir jusqu'à 8 capacités, chacune avec son prix. S'il a aussi des couleurs, on choisit celles proposées dans chaque capacité. La boutique affiche « Dès » suivi du prix le plus bas, qui sert aussi au tri et aux filtres (`apps/api/src/catalog/variants.ts`).
 
 ## État et garantie
 
@@ -73,7 +75,7 @@ Dans `/admin/guides`. Cinq premiers guides sont fournis en brouillon : relisez-l
 
 | Quoi | Où |
 | --- | --- |
-| Produits, prix, photos, stocks, commandes | `/admin` |
+| Produits, prix, photos, disponibilité, commandes | `/admin` |
 | Tarifs de livraison affichés | `apps/api/src/orders/delivery.ts` |
 | Téléphone, WhatsApp, e-mail, adresse | `apps/web/src/lib/site.ts` et `apps/api/src/shop.ts` |
 | Catégories de départ | `apps/api/src/seed/demo-data.ts`, avant le premier démarrage |

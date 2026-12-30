@@ -6,7 +6,7 @@ import { useCallback, useState } from 'react';
 import { CONDITION, discount, money } from '@/lib/format';
 import { revealOnScroll, tilt } from '@/lib/motion';
 import type { Product } from '@/lib/types';
-import { findChoice, firstColor, inChoice, priceFrom, productUrl } from '@/lib/variants';
+import { choiceAvailable, findChoice, firstColor, inChoice, priceFrom, productUrl } from '@/lib/variants';
 import { QuickAdd } from './add-to-cart';
 import { CompareToggle } from './compare';
 import { ProductVisual } from './product-visual';
@@ -24,14 +24,14 @@ export function ProductCard({ product, delay = 0 }: { product: Product; delay?: 
         <ProductVisual product={color ? { ...shown, colors: [] } : shown} className="rounded-2xl" />
         {product.oldPrice && <span className="absolute top-3 left-3 rounded-full bg-forest px-2.5 py-1 font-display text-sm font-medium text-sun">−{discount(product.price, product.oldPrice)} %</span>}
         <CompareToggle compact item={{ slug: product.slug, name: product.name, category: product.category.slug }} />
-        {!shown.stock && <span className="absolute top-3 right-3 rounded-full bg-white px-2.5 py-1 text-sm font-medium">Rupture</span>}
+        {!shown.available && <span className="absolute top-3 right-3 rounded-full bg-white px-2.5 py-1 text-sm font-medium">Indisponible</span>}
       </div>
       <div className="flex flex-1 flex-col pt-3.5">
         <p className="text-sm text-muted">{product.brand}{product.condition && `, ${CONDITION[product.condition].toLowerCase()}`}</p>
         <h3 className="mt-0.5 font-medium leading-snug tracking-normal group-hover:text-green">
           <Link href={productUrl(product, { colorId: chosen })} className="after:absolute after:inset-0 after:rounded-2xl">{product.name}</Link>
         </h3>
-        {product.colors.length > 1 && <div className="relative z-10 mt-1 self-start"><Swatches small colors={product.colors} value={color?.id} onChange={setChosen} /></div>}
+        {product.colors.length > 1 && <div className="relative z-10 mt-1 self-start"><Swatches small colors={product.colors.map((option) => ({ ...option, available: choiceAvailable(product, { color: option }) }))} value={color?.id} onChange={setChosen} /></div>}
         <div className="mt-auto flex items-end justify-between gap-2 pt-2.5">
           <p className="font-display leading-tight">
             {product.oldPrice && <s className="block text-sm text-muted">{money(product.oldPrice)}</s>}
@@ -39,8 +39,8 @@ export function ProductCard({ product, delay = 0 }: { product: Product; delay?: 
           </p>
           {/* Le prix dépend de la capacité : elle se choisit sur la fiche. */}
           {product.capacities.length
-            ? shown.stock > 0 && <Link href={productUrl(product, { colorId: chosen })} aria-label={`Choisir la capacité, ${product.name}`} className="relative z-10 grid size-10 shrink-0 place-items-center rounded-full bg-sun text-forest transition-colors hover:bg-forest hover:text-sun sm:size-11"><ArrowRight className="size-5" strokeWidth={2.5} /></Link>
-            : <QuickAdd product={{ id: product.id, colorId: color?.id, name: shown.name, stock: shown.stock }} />}
+            ? shown.available && <Link href={productUrl(product, { colorId: chosen })} aria-label={`Choisir la capacité, ${product.name}`} className="relative z-10 grid size-10 shrink-0 place-items-center rounded-full bg-sun text-forest transition-colors hover:bg-forest hover:text-sun sm:size-11"><ArrowRight className="size-5" strokeWidth={2.5} /></Link>
+            : <QuickAdd product={{ id: product.id, colorId: color?.id, name: shown.name, available: shown.available }} />}
         </div>
       </div>
     </article>

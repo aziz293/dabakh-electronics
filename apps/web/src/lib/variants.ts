@@ -13,27 +13,30 @@ export const choiceIds = ({ color, capacity }: Choice): ChoiceIds => ({ colorId:
 /** Vrai si le client a choisi tout ce que ce produit propose. */
 export const isComplete = ({ colors, capacities }: Product, { color, capacity }: Choice) => (!colors.length || !!color) && (!capacities.length || !!capacity);
 
-export function choiceStock(product: Product, { color, capacity }: Choice) {
-  if (capacity) return color ? (capacity.stocks[color.id] ?? 0) : capacity.stock;
-  return (color ?? product).stock;
+/** Vrai si ce choix peut être commandé. Pour un choix incomplet : s'il reste au moins une version disponible. */
+export function choiceAvailable(product: Product, { color, capacity }: Choice) {
+  const colors = color ? [color] : product.colors;
+  const capacities = capacity ? [capacity] : product.capacities;
+  const offered = (without: string[]) => !colors.length || colors.some(({ id, available }) => available && !without.includes(id));
+  return product.available && (capacities.length ? capacities.some(({ available, without }) => available && offered(without)) : offered([]));
 }
 
-/** Complète un choix par la première option en stock. */
+/** Complète un choix par la première option disponible. */
 export function defaultChoice(product: Product, { color, capacity }: Choice): Choice {
-  const { colors, capacities } = product;
-  const size = capacity ?? capacities.find((option) => choiceStock(product, { color, capacity: option }) > 0) ?? capacities.find(({ stock }) => stock > 0) ?? capacities[0];
+  const { capacities } = product;
+  const size = capacity ?? capacities.find((option) => choiceAvailable(product, { color, capacity: option })) ?? capacities.find((option) => choiceAvailable(product, { capacity: option })) ?? capacities[0];
   return { capacity: size, color: color ?? firstColor(product, size) };
 }
 
-export const firstColor = (product: Product, capacity?: ProductCapacity) => product.colors.find((color) => choiceStock(product, { color, capacity }) > 0) ?? product.colors[0];
+export const firstColor = (product: Product, capacity?: ProductCapacity) => product.colors.find((color) => choiceAvailable(product, { color, capacity })) ?? product.colors[0];
 
-/** Le produit tel que choisi : nom complet, prix, stock, teinte et photos. */
+/** Le produit tel que choisi : nom complet, prix, disponibilité, teinte et photos. */
 export function inChoice(product: Product, choice: Choice): Product {
   const { color, capacity } = choice;
   return {
     ...product,
     name: [product.name, capacity?.name, color?.name].filter(Boolean).join(', '),
-    stock: choiceStock(product, choice),
+    available: choiceAvailable(product, choice),
     ...(capacity && { price: capacity.price, oldPrice: capacity.oldPrice }),
     // Sans photo de cette couleur, on garde les photos communes ; sans aucune photo, l'illustration prend la teinte.
     ...(color && { color: color.hex, images: color.images.length ? color.images : product.images }),

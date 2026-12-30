@@ -1,13 +1,13 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { randomInt } from 'node:crypto';
-import { DataSource, Repository } from 'typeorm';
-import { choiceName, findChoice } from '../catalog/variants.js';
+import { DataSource, In, Repository } from 'typeorm';
+import { choiceAvailable, choiceName, findChoice } from '../catalog/variants.js';
 import { Order, OrderItem, type OrderStatus } from '../entities/order.entity.js';
+import { Product } from '../entities/product.entity.js';
 import type { User } from '../entities/user.entity.js';
 import { receiptPdf } from '../pdf/receipt.js';
-import type { CreateOrderDto, CreateSaleDto, OrdersQueryDto } from './orders.dto.js';
-import { returnStock, takeStock } from './stock.js';
+import { MAX_QUANTITY, type CreateOrderDto, type CreateSaleDto, type OrdersQueryDto } from './orders.dto.js';
 
 const PAGE_SIZE = 20;
 
@@ -26,14 +26,19 @@ export class OrdersService {
       lines.set(key, { ...line, quantity: line.quantity + (lines.get(key)?.quantity ?? 0) });
     }
     return this.db.transaction(async (tx) => {
-      const products = await takeStock(tx, [...lines.values()], { advice: 'Actualisez votre panier.', missing: 'Un article de votre panier n’est plus en vente. Actualisez votre panier.', activeOnly: true });
+      const products = await tx.findBy(Product, { id: In(dto.items.map(({ productId }) => productId)), active: true });
       const items = [...lines.values()].map(({ productId, quantity, ...ids }) => {
-        const product = products.get(productId)!;
+        const product = products.find(({ id }) => id === productId);
+        if (!product) throw new ConflictException('Un article de votre panier n’est plus en vente. Actualisez votre panier.');
         const choice = findChoice(product, ids);
         const { color, capacity } = choice;
+        if (!capacity && (product.capacities.length || ids.capacityId)) throw new BadRequestException(`Choisissez une capacité disponible pour « ${product.name} ».`);
+        if (!color && (product.colors.length || ids.colorId)) throw new BadRequestException(`Choisissez une couleur disponible pour « ${product.name} ».`);
+        if (!choiceAvailable(product, choice)) throw new ConflictException(`« ${choiceName(product, choice)} » n’est plus disponible. Actualisez votre panier.`);
+        if (quantity > MAX_QUANTITY) throw new BadRequestException(`${MAX_QUANTITY} unités maximum par article.`);
         return tx.create(OrderItem, { productId, colorId: color?.id ?? null, capacityId: capacity?.id ?? null, name: choiceName(product, choice), unitPrice: (capacity ?? product).price, quantity, condition: product.condition, warrantyMonths: product.warrantyMonths });
       });
-      const total = items.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0);
+      const total = sumOf(items);
       const order = await tx.save(
         tx.create(Order, {
           number: orderNumber(),
@@ -82,11 +87,11 @@ export class OrdersService {
     const soldAt = dto.soldOn === today ? new Date() : new Date(`${dto.soldOn}T12:00:00Z`);
     if (soldAt.toISOString().slice(0, 10) !== dto.soldOn) throw new BadRequestException('Date de vente invalide.');
     if (dto.soldOn > today) throw new BadRequestException('La date de vente ne peut pas être dans le futur.');
-    const total = dto.items.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0);
-    if (total > 2_000_000_000) throw new BadRequestException('Le total est trop élevé. Vérifiez les prix et les quantités.');
+    const total = sumOf(dto.items);
 
     return this.db.transaction(async (tx) => {
-      await takeStock(tx, dto.items, { advice: 'Corrigez le stock du produit ou décochez « Retirer du stock ».', missing: 'Un article n’est plus au catalogue. Actualisez la page.', activeOnly: false });
+      // Un article supprimé du catalogue entre-temps reste sur le reçu, sans lien vers sa fiche.
+      const known = new Set((await tx.find(Product, { select: { id: true }, where: { id: In(dto.items.flatMap(({ productId }) => productId ?? [])) }, loadEagerRelations: false })).map(({ id }) => id));
       const order = await tx.save(
         tx.create(Order, {
           number: orderNumber(),
@@ -98,7 +103,7 @@ export class OrdersService {
           total,
           soldAt,
           user: null,
-          items: dto.items.map(({ productId, colorId, capacityId, condition, warrantyMonths, ...line }) => tx.create(OrderItem, { ...line, productId: productId ?? null, colorId: (productId && colorId) || null, capacityId: (productId && capacityId) || null, condition: condition ?? null, warrantyMonths: warrantyMonths ?? null })),
+          items: dto.items.map(({ productId, colorId, capacityId, condition, warrantyMonths, ...line }) => tx.create(OrderItem, { ...line, ...(productId && known.has(productId) && { productId, colorId: colorId ?? null, capacityId: capacityId ?? null }), condition: condition ?? null, warrantyMonths: warrantyMonths ?? null })),
         }),
       );
       return present(order);
@@ -114,7 +119,6 @@ export class OrdersService {
       if (order.status !== 'pending' && !correction) throw new BadRequestException('Cette commande est déjà terminée.');
       if (status === 'pending') throw new BadRequestException('Ce changement de statut n’est pas possible.');
       order.items = await tx.findBy(OrderItem, { order: { id } });
-      if (status === 'cancelled') await returnStock(tx, order.items);
       if (status === 'sold') order.soldAt = new Date();
       await tx.update(Order, { id }, { status, soldAt: order.soldAt });
       order.status = status;
@@ -129,9 +133,15 @@ export class OrdersService {
               COUNT(*) FILTER (WHERE status = 'sold' AND "soldAt" >= now() - interval '30 days')::int AS sold
        FROM orders`,
     );
-    const lowStock = await this.db.query('SELECT id, name, stock FROM products WHERE active AND stock <= 3 ORDER BY stock, name LIMIT 8');
-    return { ...totals, lowStock };
+    const unavailable = await this.db.query('SELECT id, name FROM products WHERE active AND NOT available ORDER BY name LIMIT 20');
+    return { ...totals, unavailable };
   }
+}
+
+function sumOf(items: { unitPrice: number; quantity: number }[]) {
+  const total = items.reduce((sum, { unitPrice, quantity }) => sum + unitPrice * quantity, 0);
+  if (total > 2_000_000_000) throw new BadRequestException('Le total est trop élevé. Vérifiez les prix et les quantités.');
+  return total;
 }
 
 function orderNumber() {

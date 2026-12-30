@@ -19,8 +19,8 @@ export default async function NewSalePage() {
         const capacities = product.capacities.length ? product.capacities : [undefined];
         const colors = product.colors.length ? product.colors : [undefined];
         return capacities.flatMap((capacity) => colors.map((color) => {
-          const { name, price, stock } = inChoice(product, { capacity, color });
-          return { id, ...choiceIds({ capacity, color }), name, price, stock, condition, warrantyMonths };
+          const { name, price } = inChoice(product, { capacity, color });
+          return { id, ...choiceIds({ capacity, color }), name, price, condition, warrantyMonths };
         }));
       })} today={new Date().toISOString().slice(0, 10)} />
     </>

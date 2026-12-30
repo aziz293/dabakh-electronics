@@ -25,8 +25,8 @@ function Heading({ title, href, more }: { title: string; href: string; more: str
 export default async function Home() {
   const [categories, featured, promos, zones, posts] = await Promise.all([
     getCategories(),
-    api<ProductPage>('/products?featured=1&stock=1&limit=12'),
-    api<ProductPage>('/products?promo=1&stock=1&limit=4'),
+    api<ProductPage>('/products?featured=1&available=1&limit=12'),
+    api<ProductPage>('/products?promo=1&available=1&limit=4'),
     api<Zone[]>('/delivery-zones'),
     getPosts(),
   ]);

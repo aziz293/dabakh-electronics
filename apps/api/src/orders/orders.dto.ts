@@ -4,11 +4,13 @@ import { CONDITIONS, type Condition } from '../catalog/condition.js';
 import { PHONE, PHONE_MESSAGE, normalizePhone, trim } from '../common.js';
 import { ORDER_STATUSES, type OrderStatus } from '../entities/order.entity.js';
 
+export const MAX_QUANTITY = 20;
+
 export class OrderLineDto {
   @IsUUID('4') productId: string;
   @IsOptional() @IsUUID('4') colorId?: string;
   @IsOptional() @IsUUID('4') capacityId?: string;
-  @IsInt() @Min(1) @Max(20, { message: '20 unités maximum par article.' }) quantity: number;
+  @IsInt() @Min(1) @Max(MAX_QUANTITY, { message: `${MAX_QUANTITY} unités maximum par article.` }) quantity: number;
 }
 
 export class CreateOrderDto {
@@ -20,7 +22,7 @@ export class CreateOrderDto {
 }
 
 export class SaleLineDto {
-  /** Renseigné seulement si l'article doit sortir du stock. */
+  /** Renseigné si l'article vient du catalogue. */
   @IsOptional() @IsUUID('4') productId?: string;
   @IsOptional() @IsUUID('4') colorId?: string;
   @IsOptional() @IsUUID('4') capacityId?: string;

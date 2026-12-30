@@ -4,7 +4,7 @@ import { adminApi } from '@/lib/admin';
 import { money } from '@/lib/format';
 import type { Order } from '@/lib/types';
 
-interface Stats { revenue: number; pending: number; sold: number; lowStock: { id: string; name: string; stock: number }[] }
+interface Stats { revenue: number; pending: number; sold: number; unavailable: { id: string; name: string }[] }
 
 export default async function Dashboard() {
   const [stats, orders] = await Promise.all([adminApi<Stats>('/stats'), adminApi<{ items: Order[] }>('/orders?status=pending')]);
@@ -21,8 +21,8 @@ export default async function Dashboard() {
       <div className="mt-10 grid gap-10 2xl:grid-cols-[1fr_20rem]">
         <section className="min-w-0"><h2 className="mb-4 text-2xl">Commandes à traiter</h2><OrderTable orders={orders.items} empty="Aucune commande en attente." /></section>
         <section>
-          <h2 className="mb-4 text-2xl">Stock bas</h2>
-          {stats.lowStock.length ? <ul className="divide-y divide-line border-y border-line">{stats.lowStock.map(({ id, name, stock }) => <li key={id}><Link href={`/admin/produits/${id}`} className="flex min-h-12 items-center justify-between gap-4 py-2 hover:text-green"><span>{name}</span><span className={`shrink-0 font-medium ${stock ? '' : 'text-alert'}`}>{stock || 'Rupture'}</span></Link></li>)}</ul> : <p className="text-muted">Tous les articles sont bien approvisionnés.</p>}
+          <h2 className="mb-4 text-2xl">Indisponibles</h2>
+          {stats.unavailable.length ? <ul className="divide-y divide-line border-y border-line">{stats.unavailable.map(({ id, name }) => <li key={id}><Link href={`/admin/produits/${id}`} className="flex min-h-12 items-center py-2 hover:text-green">{name}</Link></li>)}</ul> : <p className="text-muted">Tous vos produits en ligne peuvent être commandés.</p>}
         </section>
       </div>
     </>

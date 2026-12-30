@@ -2,12 +2,12 @@ export interface Category { id: string; slug: string; name: string; illustration
 export type Condition = 'new' | 'refurbished' | 'used';
 /** État et garantie en mois. Vide : non précisé ; 0 mois : sans garantie. */
 export interface Terms { condition: Condition | null; warrantyMonths: number | null }
-export interface ProductColor { id: string; name: string; hex: string; stock: number; images: string[] }
-/** stocks : unités par couleur (identifiant → nombre), vide sans couleurs. */
-export interface ProductCapacity { id: string; name: string; price: number; oldPrice: number | null; stock: number; stocks: Record<string, number> }
+export interface ProductColor { id: string; name: string; hex: string; available: boolean; images: string[] }
+/** without : couleurs (identifiants) absentes de cette capacité. */
+export interface ProductCapacity { id: string; name: string; price: number; oldPrice: number | null; available: boolean; without: string[] }
 export interface Product extends Terms {
   id: string; slug: string; name: string; brand: string; description: string;
-  price: number; oldPrice: number | null; stock: number;
+  price: number; oldPrice: number | null; available: boolean;
   specs: { label: string; value: string }[]; images: string[]; colors: ProductColor[]; capacities: ProductCapacity[];
   illustration: string; color: string; featured: boolean; active: boolean;
   category: Omit<Category, 'count'>;

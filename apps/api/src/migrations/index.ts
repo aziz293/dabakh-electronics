@@ -7,3 +7,4 @@ export * from './1798761600000-Posts.js';
 export * from './1798848000000-ConditionAndWarranty.js';
 export * from './1798934400000-Colors.js';
 export * from './1799020800000-Capacities.js';
+export * from './1799107200000-Availability.js';

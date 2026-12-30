@@ -14,7 +14,7 @@ export function OrderTable({ orders, empty }: { orders: Order[]; empty: string }
   const [error, setError] = useState('');
 
   async function close(order: Order, status: OrderStatus) {
-    if (status === 'cancelled' && !window.confirm(order.inStore ? `Annuler la vente ${order.number} ? Son reçu ne sera plus valable et les articles retirés du stock y reviendront.` : `Annuler la commande ${order.number} ? Les articles seront remis en stock.`)) return;
+    if (status === 'cancelled' && !window.confirm(order.inStore ? `Annuler la vente ${order.number} ? Son reçu ne sera plus valable.` : `Annuler la commande ${order.number} ?`)) return;
     setBusy(order.id);
     setError('');
     try { await request(`/admin/orders/${order.id}`, { method: 'PATCH', body: { status } }); } catch (cause) { setError((cause as Error).message); }

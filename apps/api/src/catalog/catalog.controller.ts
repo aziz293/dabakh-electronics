@@ -1,6 +1,6 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post, Put, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Put, Query, UseGuards } from '@nestjs/common';
 import { AdminGuard } from '../auth/auth.guard.js';
-import { IdsQueryDto, ProductDto, ProductQueryDto } from './catalog.dto.js';
+import { AvailabilityDto, IdsQueryDto, ProductDto, ProductQueryDto } from './catalog.dto.js';
 import { PdfHeaders, pdfFile } from '../pdf/response.js';
 import { SPEC_TEMPLATES } from './spec-sheets.js';
 import { CatalogService } from './catalog.service.js';
@@ -17,7 +17,7 @@ export class CatalogController {
     return this.catalog.search(query);
   }
 
-  /** Prix et stocks à jour des articles du panier. */
+  /** Prix et disponibilité à jour des articles du panier. */
   @Get('products/by-ids') byIds(@Query() { ids }: IdsQueryDto) {
     return this.catalog.byIds(ids);
   }
@@ -55,6 +55,10 @@ export class AdminCatalogController {
 
   @Put(':id') update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: ProductDto) {
     return this.catalog.update(id, dto);
+  }
+
+  @Patch(':id/availability') setAvailable(@Param('id', ParseUUIDPipe) id: string, @Body() { available }: AvailabilityDto) {
+    return this.catalog.setAvailable(id, available);
   }
 
   @Delete(':id') @HttpCode(204) remove(@Param('id', ParseUUIDPipe) id: string) {

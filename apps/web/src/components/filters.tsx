@@ -26,7 +26,7 @@ export function Filters({ categories, brands, conditions }: { categories: Catego
   const category = params.get('category') ?? '';
   const selected = params.get('brand')?.split(',') ?? [];
   const states = params.get('condition')?.split(',') ?? [];
-  const active = ['brand', 'condition', 'min', 'max', 'promo', 'stock'].filter((key) => params.get(key)).length;
+  const active = ['brand', 'condition', 'min', 'max', 'promo', 'available'].filter((key) => params.get(key)).length;
   const box = 'size-5 shrink-0 accent-green';
   const row = 'flex min-h-10 items-center gap-3';
 
@@ -84,10 +84,10 @@ export function Filters({ categories, brands, conditions }: { categories: Catego
         </form>
         <fieldset>
           <legend className="sr-only">Disponibilité et promotions</legend>
-          <label className={row}><input type="checkbox" className={box} checked={params.get('stock') === '1'} onChange={(e) => set({ stock: e.target.checked ? '1' : '' })} />En stock seulement</label>
+          <label className={row}><input type="checkbox" className={box} checked={params.get('available') === '1'} onChange={(e) => set({ available: e.target.checked ? '1' : '' })} />Disponibles seulement</label>
           <label className={row}><input type="checkbox" className={box} checked={params.get('promo') === '1'} onChange={(e) => set({ promo: e.target.checked ? '1' : '' })} />En promotion</label>
         </fieldset>
-        {active > 0 && <button type="button" onClick={() => set({ brand: '', condition: '', min: '', max: '', promo: '', stock: '' })} className="link min-h-11">Effacer les filtres</button>}
+        {active > 0 && <button type="button" onClick={() => set({ brand: '', condition: '', min: '', max: '', promo: '', available: '' })} className="link min-h-11">Effacer les filtres</button>}
       </div>
     </div>
   );

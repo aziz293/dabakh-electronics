@@ -50,7 +50,7 @@ export function CartView({ user }: { user: User | null }) {
                   <p className="font-display text-lg font-semibold">{money(product.price * quantity)}</p>
                 </div>
                 <div className="flex items-center justify-between gap-3">
-                  <Quantity value={quantity} max={Math.min(product.stock, MAX_QUANTITY)} onChange={(value) => setQuantity({ id: product.id, ...ids }, value)} label={`Quantité, ${product.name}`} />
+                  <Quantity value={quantity} max={MAX_QUANTITY} onChange={(value) => setQuantity({ id: product.id, ...ids }, value)} label={`Quantité, ${product.name}`} />
                   <button type="button" onClick={() => setQuantity({ id: product.id, ...ids }, 0)} aria-label={`Retirer ${product.name}`} className="inline-flex min-h-11 items-center gap-2 px-2 text-muted hover:text-alert"><Trash2 className="size-4.5" aria-hidden /><span className="max-sm:sr-only">Retirer</span></button>
                 </div>
               </div>

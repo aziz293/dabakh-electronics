@@ -3,7 +3,7 @@
 import { createContext, use, useState } from 'react';
 import { discount, money } from '@/lib/format';
 import type { Product } from '@/lib/types';
-import { type Choice, type ChoiceIds, choiceIds, choiceStock, defaultChoice, findChoice, inChoice, productUrl } from '@/lib/variants';
+import { type Choice, type ChoiceIds, choiceIds, choiceAvailable, defaultChoice, findChoice, inChoice, productUrl } from '@/lib/variants';
 import { AddToCart } from './add-to-cart';
 import { Gallery } from './gallery';
 import { Swatches } from './swatches';
@@ -47,17 +47,17 @@ export function ChosenPrice() {
 export function Purchase() {
   const { product, choice, choose } = useChoice();
   const { color, capacity } = choice;
-  const { stock, name } = inChoice(product, choice);
+  const { available, name } = inChoice(product, choice);
   return (
     <>
       {capacity && (
         <div role="group" aria-labelledby="capacite" className="mt-6">
           <p id="capacite" className="mb-2">Capacité</p>
           <div className="flex flex-wrap gap-2.5">
-            {product.capacities.map((option) => (
+            {product.capacities.map((option) => ({ ...option, available: choiceAvailable(product, { capacity: option }) })).map((option) => (
               <button key={option.id} type="button" onClick={() => choose({ capacityId: option.id })} aria-pressed={option.id === capacity.id} className="min-h-14 rounded-xl border border-line px-4 py-2 text-left transition hover:border-green active:scale-97 aria-pressed:border-green aria-pressed:bg-mist aria-pressed:ring-1 aria-pressed:ring-green">
-                <span className={`block font-medium ${option.stock ? '' : 'text-muted line-through'}`}>{option.name}</span>
-                <span className="block text-sm text-muted">{option.stock ? money(option.price) : 'Épuisé'}</span>
+                <span className={`block font-medium ${option.available ? '' : 'text-muted line-through'}`}>{option.name}</span>
+                <span className="block text-sm text-muted">{option.available ? money(option.price) : 'Indisponible'}</span>
               </button>
             ))}
           </div>
@@ -66,12 +66,12 @@ export function Purchase() {
       {color && (
         <div className="mt-6">
           <p className="mb-1.5" aria-live="polite">Couleur : <strong className="font-medium">{color.name}</strong></p>
-          {/* Le stock montré est celui de la capacité choisie. */}
-          <Swatches colors={product.colors.map((option) => ({ ...option, stock: choiceStock(product, { color: option, capacity }) }))} value={color.id} onChange={(colorId) => choose({ colorId })} />
+          {/* La disponibilité montrée est celle de la capacité choisie. */}
+          <Swatches colors={product.colors.map((option) => ({ ...option, available: choiceAvailable(product, { color: option, capacity }) }))} value={color.id} onChange={(colorId) => choose({ colorId })} />
         </div>
       )}
-      {stock > 0 && <p className={`mt-6 mb-3 font-medium ${stock <= 3 ? 'text-alert' : 'text-green'}`}>{stock <= 3 ? `Plus que ${stock} en stock` : 'En stock'}</p>}
-      <div className={stock ? '' : 'mt-6'}><AddToCart key={`${capacity?.id} ${color?.id}`} product={{ id: product.id, ...choiceIds(choice), name, stock }} /></div>
+      {available && <p className="mt-6 mb-3"><span className="font-medium text-green">Disponible</span><span className="block text-sm text-muted">Nous confirmons le délai sur WhatsApp avant le paiement.</span></p>}
+      <div className={available ? '' : 'mt-6'}><AddToCart key={`${capacity?.id} ${color?.id}`} product={{ id: product.id, ...choiceIds(choice), name, available }} /></div>
     </>
   );
 }
