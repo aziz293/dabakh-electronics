@@ -4,6 +4,7 @@ set -euo pipefail
 
 DIR=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
 BACKUPS=${BACKUPS:-/var/backups/dabakh}
+ENTREE=${ENTREE_DIR:-/opt/entree}
 KEEP=14
 cd "$DIR"
 
@@ -35,12 +36,8 @@ check_dns() {
 
 shared() { [ -n "$(setting LOCAL_PORT)$(setting PROXY_NETWORK)" ]; }
 
-# Conteneur Caddy d'un autre site qui reçoit déjà les visiteurs, et son réseau Docker.
-front_caddy() {
-  command -v docker >/dev/null || return 0
-  docker ps --filter publish=443 --format '{{.Names}} {{.Image}}' | awk '$2 ~ /(^|\/)caddy(:|@|$)/ && $1 !~ /^dabakh-/ && !n++ { print $1 }'
-}
-front_network() { docker inspect -f '{{range $name, $_ := .NetworkSettings.Networks}}{{println $name}}{{end}}' "$1" | awk 'NF && $1 != "host" && $1 != "bridge" && !n++ { print $1 }'; }
+# Un Caddy dans Docker reçoit-il déjà les visiteurs ?
+docker_caddy() { command -v docker >/dev/null && docker ps --filter publish=443 --format '{{.Image}}' | grep -qE '(^|/)caddy(:|@|$)'; }
 # Lu dans le noyau (0A : en écoute), sans dépendre d'un outil qui peut manquer.
 listening() {
   local table
@@ -59,11 +56,12 @@ installer() {
   [ "$(id -u)" = 0 ] || die 'Lancez cette commande en tant que root.'
   check_memory
   if [ ! -f .env ]; then
-    local domain email password port='' front network=''
+    local domain email password port='' network=''
     if listening 80 || listening 443; then
       say 'Ce serveur héberge déjà un site : il ne sera pas modifié.'
-      front=$(front_caddy)
-      if [ -n "$front" ]; then network=$(front_network "$front"); fi
+      if [ -f "$ENTREE/compose.yml" ]; then network=entree
+      elif docker_caddy; then die "Lancez d'abord : $DIR/deploy/entree.sh installer"
+      fi
       if [ -z "$network" ]; then
         port=8090
         while listening "$port"; do port=$((port + 1)); done
@@ -125,39 +123,25 @@ installer() {
   echo 'Notez ce mot de passe dans un endroit sûr et ne le partagez pas.'
 }
 
-# Ajoute le domaine à la configuration du Caddy déjà en place. En cas d'erreur, elle est remise comme avant.
+# Ajoute la boutique à l'entrée commune (deploy/entree.sh).
 relier() {
   installed
-  [ -n "$(setting PROXY_NETWORK)" ] || die 'Cette commande sert seulement quand un Caddy dans Docker reçoit déjà les visiteurs.'
-  local front file domain names copy
+  [ -n "$(setting PROXY_NETWORK)" ] || die 'Cette commande sert seulement avec une entrée web commune.'
+  local domain names site="$ENTREE/caddy/sites/dabakh.caddy"
+  [ -d "$ENTREE/caddy/sites" ] || die "L'entrée commune est introuvable dans $ENTREE."
   domain=$(setting DOMAIN)
-  front=$(front_caddy)
-  [ -n "$front" ] || die 'Le Caddy de l’autre site est introuvable. Est-il démarré ?'
-  file=$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/etc/caddy/Caddyfile"}}{{.Source}}{{else if eq .Destination "/etc/caddy"}}{{.Source}}/Caddyfile{{end}}{{end}}' "$front")
-  [ -f "$file" ] || die "Le fichier Caddyfile de $front n'est pas sur ce serveur : il faut modifier son projet."
-  docker exec "$front" cat /etc/caddy/Caddyfile | cmp -s - "$file" || die "$file a changé depuis le démarrage de $front. Rien n'a été modifié : voyez d'abord cette différence."
-  grep -qF "$domain" "$file" && die "$domain est déjà dans $file."
   check_dns "$domain"
   names=$domain
   if getent ahostsv4 "www.$domain" >/dev/null; then names="$domain, www.$domain"; fi
-
-  echo "À la fin de $file, ce bloc sera ajouté :"
-  local block
-  block=$(printf '\n# Boutique Dabakh Electronics\n%s {\n\treverse_proxy dabakh-site:80\n}' "$names")
-  echo "$block"
-  confirm "Continuer ? Le site actuel reste en ligne." || exit 1
-  install -d -m 700 "$BACKUPS"
-  copy="$BACKUPS/Caddyfile-avant-$(date +%Y-%m-%d-%H%M%S)"
-  cp "$file" "$copy"
-  # Écrit dans le même fichier, sans le remplacer : le conteneur ne suit que celui-là.
-  printf '%s\n' "$block" >> "$file"
-  if ! docker exec "$front" caddy validate --config /etc/caddy/Caddyfile >/dev/null 2>&1 || ! docker exec "$front" caddy reload --config /etc/caddy/Caddyfile; then
-    cat "$copy" > "$file"
-    die 'Caddy a refusé ce changement. Sa configuration a été remise comme avant.'
+  if [ -f "$site" ]; then cp "$site" "$ENTREE/dabakh.caddy.avant"; else rm -f "$ENTREE/dabakh.caddy.avant"; fi
+  printf '%s {\n\treverse_proxy dabakh-site:80\n}\n' "$names" > "$site"
+  # En cas d'erreur, Caddy garde la configuration en cours : les autres sites restent en ligne.
+  if ! "$DIR/deploy/entree.sh" recharger; then
+    rm -f "$site"
+    if [ -f "$ENTREE/dabakh.caddy.avant" ]; then mv "$ENTREE/dabakh.caddy.avant" "$site"; fi
+    die 'Caddy a refusé ce changement. Rien n’a été modifié.'
   fi
   say "C'est relié : https://$domain (le certificat peut prendre une minute)."
-  echo "Ancienne configuration : $copy"
-  echo "Si l'autre site est redéployé depuis Git, ajoutez aussi ce bloc dans le Caddyfile de son projet : sinon il sera effacé."
 }
 
 sauvegarder() {
@@ -239,7 +223,7 @@ case "${1:-}" in
   *) cat <<'AIDE'
 Commandes :
   dabakh mettre-a-jour       récupère la dernière version depuis GitHub
-  dabakh relier              relie le domaine au Caddy d'un site déjà en place
+  dabakh relier              relie le domaine à l'entrée web commune
   dabakh sauvegarder         sauvegarde maintenant (automatique chaque nuit)
   dabakh restaurer FICHIER   revient à une sauvegarde
   dabakh importer FICHIER    importe les produits et guides préparés sur votre Mac

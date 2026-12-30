@@ -1,8 +1,8 @@
-# Serveur dont le site existant passe déjà par un Caddy dans Docker.
+# Serveur avec une entrée web commune (deploy/entree.sh).
 # Dabakh rejoint son réseau et n'ouvre aucun port. Voir « dabakh relier ».
 services:
   api:
-    # Deux proxys devant l'API : le Caddy du serveur, puis celui-ci.
+    # Deux proxys devant l'API : l'entrée commune, puis ce Caddy.
     environment: { TRUST_PROXY: '2' }
   dabakh-caddy:
     ports: !reset []

@@ -107,7 +107,9 @@ Les sauvegardes sont sur le même serveur : copiez-en régulièrement une ailleu
 
 **Serveur partagé :** si le port 80 ou 443 est déjà pris, l'installation ne touche ni au site existant ni au pare-feu. Dabakh écoute alors seulement sur `127.0.0.1:8090` (ou le port libre suivant, voir `LOCAL_PORT` dans `.env`). Il reste à relier le domaine dans le serveur web en place.
 
-Si ce serveur web est un Caddy dans Docker, l'installation rejoint son réseau, sans ouvrir de port, et `dabakh relier` ajoute le domaine à son Caddyfile (avec copie de l'ancien). Avec nginx :
+Si ce serveur web est un Caddy dans Docker, lancez d'abord `deploy/entree.sh installer`. Il crée une entrée web indépendante dans `/opt/entree`, avec les adresses et certificats du site existant, vérifie que celui-ci répond comme avant, sinon revient en arrière. `deploy/entree.sh annuler` remet l'ancien Caddy. Installez ensuite Dabakh, puis `dabakh relier`.
+
+Avec nginx :
 
 ```nginx
 server {
