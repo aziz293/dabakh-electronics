@@ -4,6 +4,7 @@ import { Pause, Play } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { tilt } from '@/lib/motion';
 import type { Product } from '@/lib/types';
 import { mainPhoto, priceFrom } from '@/lib/variants';
 import { Device } from './device';
@@ -32,9 +33,9 @@ export function Hero({ products }: { products: Product[] }) {
     <section className="overflow-hidden bg-forest text-white">
       <div className="wrap grid items-center gap-x-10 gap-y-6 pt-12 pb-12 lg:grid-cols-[1.05fr_1fr] lg:py-14">
         <div>
-          <h1 className="max-w-xl text-[2.6rem] leading-[1.04] sm:text-6xl lg:text-[4.25rem]">Votre prochain appareil est à une pression.</h1>
-          <p className="mt-6 max-w-md text-lg text-white/80">Téléphones, ordinateurs et accessoires, livrés à Dakar et partout au Sénégal, ou à retirer sur place.</p>
-          <div className="mt-8 flex flex-wrap gap-3">
+          <h1 className="rise max-w-xl text-[2.6rem] leading-[1.04] sm:text-6xl lg:text-[4.25rem]">Votre prochain appareil est à une pression.</h1>
+          <p className="rise mt-6 max-w-md [animation-delay:120ms] text-lg text-white/80">Téléphones, ordinateurs et accessoires, livrés à Dakar et partout au Sénégal, ou à retirer sur place.</p>
+          <div className="rise mt-8 flex flex-wrap gap-3 [animation-delay:220ms]">
             <Link href="/boutique" className="btn-sun">Voir la boutique</Link>
             <Link href="/boutique?promo=1" className="btn border border-white/30 hover:border-sun hover:text-sun">Voir les promotions</Link>
           </div>
@@ -45,15 +46,16 @@ export function Hero({ products }: { products: Product[] }) {
             onPointerEnter={(event) => event.pointerType === 'mouse' && setHeld(true)} onPointerLeave={() => setHeld(false)}
             onFocus={(event) => event.target.matches(':focus-visible') && setHeld(true)} onBlur={() => setHeld(false)}
           >
-            <div className="relative aspect-square">
+            <div className="relative aspect-square" {...tilt}>
               <svg viewBox="0 0 400 400" className="absolute inset-0 size-full overflow-visible" fill="none" aria-hidden>
-                <path d="M146 68A158 158 0 1 0 254 68" transform="translate(0 6)" stroke="#0A5C46" strokeWidth="44" strokeLinecap="round" />
+                <path d="M146 68A158 158 0 1 0 254 68" transform="translate(0 6)" stroke="#0A5C46" strokeWidth="44" strokeLinecap="round" pathLength={1} className="draw" />
               </svg>
-              <button type="button" onClick={() => setIndex((index + 1) % count)} aria-label="Produit suivant" className="absolute top-[4%] left-1/2 h-[23%] w-[10.5%] -translate-x-1/2 rounded-full bg-sun transition-[background,scale] hover:bg-sun-soft active:scale-95" />
+              <button type="button" onClick={() => setIndex((index + 1) % count)} aria-label="Produit suivant" className="press absolute top-[4%] left-1/2 h-[23%] w-[10.5%] -translate-x-1/2 rounded-full bg-sun transition-[background,scale] hover:bg-sun-soft active:scale-95" />
               <Link key={product.id} href={`/produit/${product.slug}`} tabIndex={-1} aria-hidden className="power-on slide absolute inset-x-[21%] top-[30%] block">
-                {photo
+                {/* Le flottement s'arrête avec le bouton pause. */}
+                <span className={`block ${playing ? 'float' : ''}`}><span className="tilt block rounded-2xl">{photo
                   ? <Image src={photo} alt="" width={600} height={600} sizes="(min-width: 1024px) 320px, 60vw" className="aspect-square w-full rounded-2xl bg-white object-contain" />
-                  : <Device kind={product.illustration} color={product.color} className="w-full" />}
+                  : <Device kind={product.illustration} color={product.color} className="w-full" />}</span></span>
               </Link>
             </div>
             <div className="mt-6 text-center" aria-live={playing && !held ? 'off' : 'polite'}>

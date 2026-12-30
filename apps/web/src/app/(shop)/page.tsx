@@ -4,6 +4,7 @@ import { Device } from '@/components/device';
 import { Hero } from '@/components/hero';
 import { PostCard } from '@/components/post-card';
 import { ProductGrid } from '@/components/product-card';
+import { Reveal } from '@/components/reveal';
 import { money } from '@/lib/format';
 import { api, getCategories, getPosts } from '@/lib/server';
 import type { ProductPage, Zone } from '@/lib/types';
@@ -14,10 +15,10 @@ const CATEGORY_COLOR: Record<string, string> = {
 
 function Heading({ title, href, more }: { title: string; href: string; more: string }) {
   return (
-    <div className="mb-7 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+    <Reveal className="mb-7 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
       <h2 className="text-3xl sm:text-4xl">{title}</h2>
-      <Link href={href} className="inline-flex min-h-11 items-center gap-1.5 font-medium text-green hover:text-forest">{more}<ArrowRight className="size-4" aria-hidden /></Link>
-    </div>
+      <Link href={href} className="group inline-flex min-h-11 items-center gap-1.5 font-medium text-green hover:text-forest">{more}<ArrowRight className="size-4 transition-transform group-hover:translate-x-1" aria-hidden /></Link>
+    </Reveal>
   );
 }
 
@@ -43,15 +44,15 @@ export default async function Home() {
         <h2 id="rayons" className="mb-7 text-3xl sm:text-4xl">Que cherchez-vous ?</h2>
         <ul className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-6 lg:grid-cols-12">
           {categories.map((category, i) => (
-            <li key={category.id} className={i < 2 ? 'md:col-span-3 lg:col-span-6' : i === categories.length - 1 && categories.length % 2 ? 'max-md:col-span-2 md:col-span-2 lg:col-span-2 lg:last:col-span-4' : 'md:col-span-2'}>
-              <Link href={`/boutique?category=${category.slug}`} className={`group flex h-full overflow-hidden rounded-2xl bg-mist transition-colors hover:bg-[#dfeae4] ${i < 2 ? 'flex-col justify-between lg:min-h-56 lg:flex-row' : 'flex-col justify-between'}`}>
+            <Reveal as="li" key={category.id} delay={(i < 2 ? i : i - 2) * 70} className={i < 2 ? 'md:col-span-3 lg:col-span-6' : i === categories.length - 1 && categories.length % 2 ? 'max-md:col-span-2 md:col-span-2 lg:col-span-2 lg:last:col-span-4' : 'md:col-span-2'}>
+              <Link href={`/boutique?category=${category.slug}`} className={`wake group flex h-full overflow-hidden rounded-2xl bg-mist transition-colors hover:bg-[#dfeae4] ${i < 2 ? 'flex-col justify-between lg:min-h-56 lg:flex-row' : 'flex-col justify-between'}`}>
                 <span className="p-4 sm:p-5">
                   <span className={`block font-display font-semibold tracking-tight ${i < 2 ? 'text-xl sm:text-3xl' : 'text-lg leading-tight'}`}>{category.name}</span>
                   <span className="mt-1 block text-sm text-muted">{category.count} article{category.count > 1 ? 's' : ''}</span>
                 </span>
-                <Device kind={category.illustration} color={CATEGORY_COLOR[category.illustration] ?? '#6C8FE0'} className={`self-end p-3 transition-transform duration-300 group-hover:-translate-y-1 ${i < 2 ? 'w-36 sm:w-44 lg:w-60' : 'w-28 sm:w-32'}`} />
+                <Device kind={category.illustration} color={CATEGORY_COLOR[category.illustration] ?? '#6C8FE0'} className={`self-end p-3 transition-transform duration-300 group-hover:-translate-y-1.5 group-hover:scale-105 ${i < 2 ? 'w-36 sm:w-44 lg:w-60' : 'w-28 sm:w-32'}`} />
               </Link>
-            </li>
+            </Reveal>
           ))}
         </ul>
       </section>
@@ -71,11 +72,11 @@ export default async function Home() {
               <p className="mt-3 max-w-sm">Le tarif dépend de votre zone. Vous convenez du paiement et de la livraison avec nous, sur WhatsApp.</p>
             </div>
             <dl className="divide-y divide-forest/20">
-              {zones.map((zone) => (
-                <div key={zone.id} className="flex flex-wrap items-baseline justify-between gap-x-6 py-3.5">
+              {zones.map((zone, i) => (
+                <Reveal key={zone.id} delay={i * 110} className="flex flex-wrap items-baseline justify-between gap-x-6 py-3.5">
                   <dt className="font-display text-lg font-medium">{zone.name}</dt>
                   <dd className="flex gap-6 tabular-nums"><span>{zone.delay}</span><strong className="min-w-28 text-right font-display font-semibold">{money(zone.fee)}</strong></dd>
-                </div>
+                </Reveal>
               ))}
             </dl>
           </div>
@@ -92,7 +93,7 @@ export default async function Home() {
       {posts.length > 0 && (
         <section className="wrap pt-20">
           <Heading title="Bien choisir, bien utiliser" href="/guides" more="Tous les guides" />
-          <div className="grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">{posts.slice(0, 3).map((post) => <PostCard key={post.id} post={post} />)}</div>
+          <div className="grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">{posts.slice(0, 3).map((post, i) => <PostCard key={post.id} post={post} delay={i * 90} />)}</div>
         </section>
       )}
     </>

@@ -55,7 +55,7 @@ export default async function ProductDetail({ params, searchParams }: Props & { 
         <Link href="/boutique" className="hover:text-green">Boutique</Link> / <Link href={`/boutique?category=${product.category.slug}`} className="hover:text-green">{product.category.name}</Link>
       </nav>
       <ProductChoice key={product.id} product={product} initial={{ colorId: String(couleur), capacityId: String(capacite) }}>
-      <div className="grid items-start gap-8 lg:grid-cols-2 lg:gap-16">
+      <div id="fiche" className="grid items-start gap-8 lg:grid-cols-2 lg:gap-16">
         <ChosenGallery />
         <div className="lg:pt-4">
           <p className="font-medium text-green">{product.brand}</p>

@@ -40,7 +40,7 @@ export function Header({ categories, user, guides }: { categories: Category[]; u
             <UserIcon className="size-5.5" aria-hidden />
             <span className="sr-only max-w-32 truncate font-medium lg:not-sr-only">{user ? user.name.split(' ')[0] : 'Se connecter'}</span>
           </Link>
-          <Link href="/panier" aria-label={`Panier, ${count} article${count > 1 ? 's' : ''}`} className={icon}>
+          <Link href="/panier" data-cart aria-label={`Panier, ${count} article${count > 1 ? 's' : ''}`} className={icon}>
             <ShoppingBag className="size-5.5" aria-hidden />
             {ready && count > 0 && <span className="absolute top-0 right-0 grid h-5 min-w-5 place-items-center rounded-full bg-sun px-1 text-xs font-bold text-forest tabular-nums">{count}</span>}
           </Link>
@@ -54,7 +54,7 @@ export function Header({ categories, user, guides }: { categories: Category[]; u
         <ul className="wrap flex flex-col py-2 lg:flex-row lg:gap-7 lg:py-0">
           {links.map(({ href, name, active }) => (
             <li key={href}>
-              <Link href={href} onClick={() => setOpen(false)} aria-current={active ? 'page' : undefined} className="relative flex min-h-12 items-center font-medium whitespace-nowrap text-muted transition-colors hover:text-green aria-[current]:text-green aria-[current]:after:absolute aria-[current]:after:inset-x-0 aria-[current]:after:-bottom-px aria-[current]:after:h-1 aria-[current]:after:rounded-full aria-[current]:after:bg-sun max-lg:aria-[current]:after:hidden">{name}</Link>
+              <Link href={href} onClick={() => setOpen(false)} aria-current={active ? 'page' : undefined} className="relative flex min-h-12 items-center font-medium whitespace-nowrap text-muted transition-colors hover:text-green aria-[current]:text-green after:absolute after:inset-x-0 after:-bottom-px after:h-1 after:origin-left after:scale-x-0 after:rounded-full after:bg-sun after:transition-transform after:duration-300 hover:after:scale-x-100 aria-[current]:after:scale-x-100 max-lg:after:hidden">{name}</Link>
             </li>
           ))}
         </ul>

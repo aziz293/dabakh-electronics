@@ -2,8 +2,9 @@
 
 import { ArrowRight } from 'lucide-react';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { CONDITION, discount, money } from '@/lib/format';
+import { revealOnScroll, tilt } from '@/lib/motion';
 import type { Product } from '@/lib/types';
 import { findChoice, firstColor, inChoice, priceFrom, productUrl } from '@/lib/variants';
 import { QuickAdd } from './add-to-cart';
@@ -11,12 +12,14 @@ import { CompareToggle } from './compare';
 import { ProductVisual } from './product-visual';
 import { Swatches } from './swatches';
 
-export function ProductCard({ product }: { product: Product }) {
+/** delay : décalage d'apparition dans la rangée. */
+export function ProductCard({ product, delay = 0 }: { product: Product; delay?: number }) {
   const [chosen, setChosen] = useState<string>();
   const color = findChoice(product, { colorId: chosen }).color ?? firstColor(product);
+  const reveal = useCallback((element: HTMLElement | null) => (element ? revealOnScroll(element, delay) : undefined), [delay]);
   const shown = inChoice(product, { color });
   return (
-    <article className="group relative flex flex-col">
+    <article ref={reveal} {...tilt} className="group relative flex flex-col">
       <div className="relative">
         <ProductVisual product={color ? { ...shown, colors: [] } : shown} className="rounded-2xl" />
         {product.oldPrice && <span className="absolute top-3 left-3 rounded-full bg-forest px-2.5 py-1 font-display text-sm font-medium text-sun">−{discount(product.price, product.oldPrice)} %</span>}
@@ -47,7 +50,7 @@ export function ProductCard({ product }: { product: Product }) {
 export function ProductGrid({ products, columns = 4 }: { products: Product[]; columns?: 3 | 4 }) {
   return (
     <div className={`grid grid-cols-2 gap-x-4 gap-y-9 sm:gap-x-6 md:grid-cols-3 ${columns === 4 ? 'lg:grid-cols-4' : ''}`}>
-      {products.map((product) => <ProductCard key={product.id} product={product} />)}
+      {products.map((product, i) => <ProductCard key={product.id} product={product} delay={(i % columns) * 80} />)}
     </div>
   );
 }

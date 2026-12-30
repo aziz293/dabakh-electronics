@@ -16,7 +16,8 @@ interface Cart {
   ready: boolean;
   lines: CartLine[];
   count: number;
-  add: (item: CartItem, quantity: number) => void;
+  /** Vrai si le panier a changé. */
+  add: (item: CartItem, quantity: number) => boolean;
   setQuantity: (line: CartKey, quantity: number) => void;
   replace: (lines: CartLine[]) => void;
 }
@@ -71,9 +72,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       const item = { id, colorId, capacityId };
       const current = lines.find((line) => same(line, item))?.quantity ?? 0;
       const next = Math.min(current + quantity, stock, MAX_QUANTITY);
-      if (next === current) return setNotice(`Quantité maximale déjà dans le panier : ${name}`);
+      if (next === current) { setNotice(`Quantité maximale déjà dans le panier : ${name}`); return false; }
       replace(current ? lines.map((line) => (same(line, item) ? { ...item, quantity: next } : line)) : [...lines, { ...item, quantity: next }]);
       setNotice(`Ajouté au panier : ${name}`);
+      return true;
     },
   }), [lines, ready, replace]);
 

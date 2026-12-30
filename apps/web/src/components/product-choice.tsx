@@ -30,8 +30,7 @@ export function ProductChoice({ product, initial, children }: { product: Product
 
 export function ChosenGallery() {
   const { product, choice } = useChoice();
-  // La clé relance l'allumage de l'écran et revient à la première photo.
-  return <Gallery key={choice.color?.id} product={inChoice(product, choice)} />;
+  return <Gallery product={inChoice(product, choice)} />;
 }
 
 export function ChosenPrice() {
@@ -39,7 +38,7 @@ export function ChosenPrice() {
   const { price, oldPrice } = inChoice(product, choice);
   return (
     <div className="mt-5 flex flex-wrap items-baseline gap-x-4 gap-y-1 font-display" aria-live="polite">
-      <p className="text-3xl font-semibold tracking-tight">{money(price)}</p>
+      <p className="text-3xl font-semibold tracking-tight"><span key={price} className="rise inline-block">{money(price)}</span></p>
       {oldPrice && <><s className="text-lg text-muted">{money(oldPrice)}</s><span className="rounded-full bg-forest px-2.5 py-0.5 text-sun">−{discount(price, oldPrice)} %</span></>}
     </div>
   );
@@ -56,7 +55,7 @@ export function Purchase() {
           <p id="capacite" className="mb-2">Capacité</p>
           <div className="flex flex-wrap gap-2.5">
             {product.capacities.map((option) => (
-              <button key={option.id} type="button" onClick={() => choose({ capacityId: option.id })} aria-pressed={option.id === capacity.id} className="min-h-14 rounded-xl border border-line px-4 py-2 text-left hover:border-green aria-pressed:border-green aria-pressed:bg-mist aria-pressed:ring-1 aria-pressed:ring-green">
+              <button key={option.id} type="button" onClick={() => choose({ capacityId: option.id })} aria-pressed={option.id === capacity.id} className="min-h-14 rounded-xl border border-line px-4 py-2 text-left transition hover:border-green active:scale-97 aria-pressed:border-green aria-pressed:bg-mist aria-pressed:ring-1 aria-pressed:ring-green">
                 <span className={`block font-medium ${option.stock ? '' : 'text-muted line-through'}`}>{option.name}</span>
                 <span className="block text-sm text-muted">{option.stock ? money(option.price) : 'Épuisé'}</span>
               </button>

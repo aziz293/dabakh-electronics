@@ -45,6 +45,10 @@ La bannière fait défiler les articles cochés « Produit vedette » et en stoc
 - **Vente hors site :** dans `/admin/commandes`, bouton « Vente hors site ». Elle crée une commande vendue avec son reçu. En cas d'erreur, annulez-la puis ressaisissez-la.
 - **Reçus :** disponibles dès qu'une commande est « vendue ». Coordonnées, NINEA et RCCM dans `apps/api/src/shop.ts`. Toute personne qui a le lien d'un reçu peut l'ouvrir.
 
+## Animations
+
+Tout est dans `apps/web/src/lib/motion.ts` (relief, vol vers le panier, apparition au défilement) et à la fin de `globals.css`, sans bibliothèque. Elles sont coupées pour les personnes qui ont réduit les animations sur leur appareil. L'administration n'est pas animée.
+
 ## Couleurs
 
 Un produit peut avoir jusqu'à 12 couleurs, chacune avec sa teinte, ses photos et son stock. Le stock du produit est alors la somme de celui des couleurs. Un clic sur une pastille change les photos, ou l'illustration s'il n'y en a aucune.

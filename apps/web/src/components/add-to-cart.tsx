@@ -2,13 +2,14 @@
 
 import { Minus, Plus, ShoppingBag } from 'lucide-react';
 import { useState } from 'react';
+import { flyToCart } from '@/lib/motion';
 import { type CartItem, MAX_QUANTITY, useCart } from './cart';
 
 export function QuickAdd({ product }: { product: CartItem }) {
   const { add } = useCart();
   if (!product.stock) return null;
   return (
-    <button type="button" onClick={() => add(product, 1)} aria-label={`Ajouter ${product.name} au panier`} className="relative z-10 grid size-10 shrink-0 place-items-center rounded-full bg-sun sm:size-11 text-forest transition-colors hover:bg-forest hover:text-sun">
+    <button type="button" onClick={(event) => { if (add(product, 1)) flyToCart(event.currentTarget); }} aria-label={`Ajouter ${product.name} au panier`} className="relative z-10 grid size-10 shrink-0 place-items-center rounded-full bg-sun sm:size-11 text-forest transition hover:bg-forest hover:text-sun active:scale-90">
       <Plus className="size-5" strokeWidth={2.5} />
     </button>
   );
@@ -32,7 +33,7 @@ export function AddToCart({ product }: { product: CartItem }) {
   return (
     <div className="flex flex-wrap gap-3">
       <Quantity value={quantity} max={Math.min(product.stock, MAX_QUANTITY)} onChange={setQuantity} label="Quantité" />
-      <button type="button" onClick={() => add(product, quantity)} className="btn-sun flex-1"><ShoppingBag className="size-5" aria-hidden />Ajouter au panier</button>
+      <button type="button" onClick={(event) => { if (add(product, quantity)) flyToCart(event.currentTarget); }} className="btn-sun flex-1"><ShoppingBag className="size-5" aria-hidden />Ajouter au panier</button>
     </div>
   );
 }
