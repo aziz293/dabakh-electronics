@@ -21,7 +21,7 @@ export function productSheetPdf(product: Product) {
   }
   sheet.y += sheet.text(`Fiche technique, ${product.brand}`, { width: textWidth, color: COLORS.muted }) + 3;
   sheet.y += sheet.text(product.name, { width: textWidth, size: 25, font: 'titre', color: COLORS.green, gap: 0 }) + 8;
-  sheet.y += sheet.text(money(product.price), { width: textWidth, size: 15, font: 'titre' }) + 8;
+  sheet.y += sheet.text((new Set(product.capacities.map(({ price }) => price)).size > 1 ? 'Dès ' : '') + money(product.price), { width: textWidth, size: 15, font: 'titre' }) + 8;
   sheet.y += sheet.text(product.description, { width: textWidth, gap: 3 }) + 20;
   if (textWidth < width) sheet.y = Math.max(sheet.y, top + 170);
 

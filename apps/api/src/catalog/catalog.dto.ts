@@ -1,5 +1,5 @@
 import { Transform, Type } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsBoolean, IsHexColor, IsIn, IsInt, IsOptional, IsString, IsUUID, Length, Matches, Max, Min, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsBoolean, IsHexColor, IsIn, IsInt, IsObject, IsOptional, IsString, IsUUID, Length, Matches, Max, Min, ValidateNested } from 'class-validator';
 import { trim } from '../common.js';
 import { CONDITIONS, type Condition } from './condition.js';
 
@@ -35,12 +35,21 @@ export class SpecDto {
 const PHOTO = /^\/api\/uploads\/[\w-]+\.(jpg|png|webp)$/;
 
 export class ColorDto {
-  /** Absent pour une nouvelle couleur. */
   @IsOptional() @IsUUID('4') id?: string;
   @Transform(trim) @IsString() @Length(1, 40, { message: 'Donnez un nom à chaque couleur.' }) name: string;
   @Matches(/^#[\da-f]{6}$/i, { message: 'Teinte invalide.' }) hex: string;
   @IsInt({ message: 'Indiquez le stock de chaque couleur.' }) @Min(0, { message: 'Le stock ne peut pas être négatif.' }) @Max(100_000) stock: number;
   @IsArray() @ArrayMaxSize(8, { message: '8 photos maximum par couleur.' }) @Matches(PHOTO, { each: true }) images: string[];
+}
+
+export class CapacityDto {
+  @IsOptional() @IsUUID('4') id?: string;
+  @Transform(trim) @IsString() @Length(1, 40, { message: 'Donnez un nom à chaque capacité.' }) name: string;
+  @IsInt({ message: 'Indiquez le prix de chaque capacité.' }) @Min(1, { message: 'Le prix doit être supérieur à 0.' }) @Max(100_000_000) price: number;
+  @IsOptional() @IsInt({ message: 'L’ancien prix doit être un nombre entier.' }) @Min(1) @Max(100_000_000) oldPrice?: number | null;
+  /** Ignoré si le produit a des couleurs. */
+  @IsInt({ message: 'Indiquez le stock de chaque capacité.' }) @Min(0, { message: 'Le stock ne peut pas être négatif.' }) @Max(100_000) stock: number;
+  @IsOptional() @IsObject() stocks?: Record<string, unknown>;
 }
 
 export class ProductDto {
@@ -57,6 +66,8 @@ export class ProductDto {
   @IsArray() @ArrayMaxSize(8, { message: '8 photos maximum.' }) @Matches(PHOTO, { each: true }) images: string[];
   /** Absent : les couleurs déjà enregistrées ne changent pas. */
   @IsOptional() @IsArray() @ArrayMaxSize(12, { message: '12 couleurs maximum.' }) @ValidateNested({ each: true }) @Type(() => ColorDto) colors?: ColorDto[];
+  /** Absent : les capacités déjà enregistrées ne changent pas. */
+  @IsOptional() @IsArray() @ArrayMaxSize(8, { message: '8 capacités maximum.' }) @ValidateNested({ each: true }) @Type(() => CapacityDto) capacities?: CapacityDto[];
   @IsOptional() @IsHexColor() color?: string;
   @IsBoolean() featured: boolean;
   @IsBoolean() active: boolean;

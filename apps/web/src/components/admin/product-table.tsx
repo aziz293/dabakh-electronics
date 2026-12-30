@@ -3,8 +3,9 @@
 import { Plus } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
-import { CONDITION, money, warranty } from '@/lib/format';
+import { CONDITION, warranty } from '@/lib/format';
 import type { Product } from '@/lib/types';
+import { priceFrom } from '@/lib/variants';
 import { ProductVisual } from '../product-visual';
 
 export function ProductTable({ products }: { products: Product[] }) {
@@ -24,7 +25,7 @@ export function ProductTable({ products }: { products: Product[] }) {
                 <td><Link href={`/admin/produits/${product.id}`} className="flex items-center gap-3 font-medium hover:text-green"><ProductVisual product={product} sizes="52px" inset="p-1.5" className="size-13 shrink-0 rounded-lg" />{product.name}</Link></td>
                 <td className="text-muted">{product.category.name}</td>
                 <td>{product.condition ? [CONDITION[product.condition], product.warrantyMonths !== null && warranty(product.warrantyMonths).toLowerCase()].filter(Boolean).join(', ') : <span className="font-medium text-alert">À préciser</span>}</td>
-                <td className="text-right whitespace-nowrap tabular-nums">{money(product.price)}</td>
+                <td className="text-right whitespace-nowrap tabular-nums">{priceFrom(product)}</td>
                 <td className={`text-right tabular-nums ${product.stock ? '' : 'font-medium text-alert'}`}>{product.stock}</td>
                 <td>{product.active ? 'En ligne' : <span className="text-muted">Masqué</span>}</td>
               </tr>

@@ -7,11 +7,12 @@ import { useState } from 'react';
 import { request } from '@/lib/client';
 import { money } from '@/lib/format';
 import type { Order, Product } from '@/lib/types';
+import type { ChoiceIds } from '@/lib/variants';
 import { receiptLink } from '@/lib/whatsapp';
 import { Field, FormError } from '../field';
 import { TermsFields, termsBody } from './terms-fields';
 
-type Item = Pick<Product, 'id' | 'name' | 'price' | 'stock' | 'condition' | 'warrantyMonths'> & { colorId?: string };
+type Item = Pick<Product, 'id' | 'name' | 'price' | 'stock' | 'condition' | 'warrantyMonths'> & ChoiceIds;
 interface Line { key: number; name: string; price: string; quantity: string; condition: string; months: string }
 
 const emptyLine = (key: number): Line => ({ key, name: '', price: '', quantity: '1', condition: '', months: '' });
@@ -52,7 +53,7 @@ export function SaleForm({ products, today }: { products: Item[]; today: string 
         method: 'POST',
         body: {
           customerName: text('customerName'), phone: text('phone') || undefined, soldOn: text('soldOn'), note: text('note') || undefined,
-          items: lines.map(({ name, price, quantity, condition, months }) => ({ ...termsBody(condition, months), name, unitPrice: Number(price), quantity: Number(quantity), productId: takeStock ? find(name)?.id : undefined, colorId: takeStock ? find(name)?.colorId : undefined })),
+          items: lines.map(({ name, price, quantity, condition, months }) => ({ ...termsBody(condition, months), name, unitPrice: Number(price), quantity: Number(quantity), ...(takeStock && { productId: find(name)?.id, colorId: find(name)?.colorId, capacityId: find(name)?.capacityId }) })),
         },
       }));
       window.scrollTo({ top: 0 });

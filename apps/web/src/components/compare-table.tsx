@@ -2,8 +2,8 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import { money } from '@/lib/format';
 import type { ProductSheet } from '@/lib/types';
+import { priceFrom } from '@/lib/variants';
 import { QuickAdd } from './add-to-cart';
 import { CompareRemove, compareUrl } from './compare';
 import { ProductVisual } from './product-visual';
@@ -53,7 +53,7 @@ export function CompareTable({ products }: { products: ProductSheet[] }) {
                 <th key={product.id} scope="col" className="px-2 pb-6 font-normal sm:px-3">
                   <div className="relative"><Link href={`/produit/${product.slug}`} tabIndex={-1} aria-hidden><ProductVisual product={product} className="rounded-2xl" /></Link><CompareRemove slug={product.slug} name={product.name} href={compareUrl(slugs.filter((slug) => slug !== product.slug))} /></div>
                   <Link href={`/produit/${product.slug}`} className="mt-3 block font-display leading-snug font-medium hover:text-green">{product.name}</Link>
-                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2"><span className="font-display font-semibold whitespace-nowrap sm:text-lg">{money(product.price)}</span>{!product.colors.length && <QuickAdd product={{ id: product.id, name: product.name, stock: product.stock }} />}</div>
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2"><span className="font-display font-semibold whitespace-nowrap sm:text-lg">{priceFrom(product)}</span>{!product.colors.length && !product.capacities.length && <QuickAdd product={{ id: product.id, name: product.name, stock: product.stock }} />}</div>
                   <span className="mt-1 block text-sm text-muted">{product.stock ? 'En stock' : 'Rupture de stock'}{!samePrice && product.price === cheapest && ', le moins cher'}</span>
                 </th>
               ))}

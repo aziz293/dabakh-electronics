@@ -7,6 +7,7 @@ import { ORDER_STATUSES, type OrderStatus } from '../entities/order.entity.js';
 export class OrderLineDto {
   @IsUUID('4') productId: string;
   @IsOptional() @IsUUID('4') colorId?: string;
+  @IsOptional() @IsUUID('4') capacityId?: string;
   @IsInt() @Min(1) @Max(20, { message: '20 unités maximum par article.' }) quantity: number;
 }
 
@@ -22,6 +23,7 @@ export class SaleLineDto {
   /** Renseigné seulement si l'article doit sortir du stock. */
   @IsOptional() @IsUUID('4') productId?: string;
   @IsOptional() @IsUUID('4') colorId?: string;
+  @IsOptional() @IsUUID('4') capacityId?: string;
   @Transform(trim) @IsString() @Length(2, 200, { message: 'Saisissez le nom de chaque article.' }) name: string;
   @IsInt({ message: 'Saisissez le prix de chaque article.' }) @Min(0) @Max(100_000_000) unitPrice: number;
   @IsOptional() @IsIn(CONDITIONS) condition?: Condition | null;

@@ -2,11 +2,12 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { randomInt } from 'node:crypto';
 import { DataSource, Repository } from 'typeorm';
+import { choiceName, findChoice } from '../catalog/variants.js';
 import { Order, OrderItem, type OrderStatus } from '../entities/order.entity.js';
 import type { User } from '../entities/user.entity.js';
 import { receiptPdf } from '../pdf/receipt.js';
 import type { CreateOrderDto, CreateSaleDto, OrdersQueryDto } from './orders.dto.js';
-import { colorOf, returnStock, takeStock } from './stock.js';
+import { returnStock, takeStock } from './stock.js';
 
 const PAGE_SIZE = 20;
 
@@ -18,18 +19,19 @@ export class OrdersService {
   ) {}
 
   create(dto: CreateOrderDto, user?: User) {
-    // Une seule ligne par article et par couleur.
+    // Une seule ligne par article, couleur et capacité.
     const lines = new Map<string, CreateOrderDto['items'][number]>();
     for (const line of dto.items) {
-      const key = `${line.productId} ${line.colorId ?? ''}`;
+      const key = `${line.productId} ${line.colorId ?? ''} ${line.capacityId ?? ''}`;
       lines.set(key, { ...line, quantity: line.quantity + (lines.get(key)?.quantity ?? 0) });
     }
     return this.db.transaction(async (tx) => {
       const products = await takeStock(tx, [...lines.values()], { advice: 'Actualisez votre panier.', missing: 'Un article de votre panier n’est plus en vente. Actualisez votre panier.', activeOnly: true });
-      const items = [...lines.values()].map(({ productId, colorId, quantity }) => {
+      const items = [...lines.values()].map(({ productId, quantity, ...ids }) => {
         const product = products.get(productId)!;
-        const color = colorOf(product, colorId);
-        return tx.create(OrderItem, { productId, colorId: color?.id ?? null, name: color ? `${product.name}, ${color.name}` : product.name, unitPrice: product.price, quantity, condition: product.condition, warrantyMonths: product.warrantyMonths });
+        const choice = findChoice(product, ids);
+        const { color, capacity } = choice;
+        return tx.create(OrderItem, { productId, colorId: color?.id ?? null, capacityId: capacity?.id ?? null, name: choiceName(product, choice), unitPrice: (capacity ?? product).price, quantity, condition: product.condition, warrantyMonths: product.warrantyMonths });
       });
       const total = items.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0);
       const order = await tx.save(
@@ -96,7 +98,7 @@ export class OrdersService {
           total,
           soldAt,
           user: null,
-          items: dto.items.map(({ productId, colorId, condition, warrantyMonths, ...line }) => tx.create(OrderItem, { ...line, productId: productId ?? null, colorId: (productId && colorId) || null, condition: condition ?? null, warrantyMonths: warrantyMonths ?? null })),
+          items: dto.items.map(({ productId, colorId, capacityId, condition, warrantyMonths, ...line }) => tx.create(OrderItem, { ...line, productId: productId ?? null, colorId: (productId && colorId) || null, capacityId: (productId && capacityId) || null, condition: condition ?? null, warrantyMonths: warrantyMonths ?? null })),
         }),
       );
       return present(order);

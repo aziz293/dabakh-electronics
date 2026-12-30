@@ -8,9 +8,16 @@ import { Product } from '../entities/product.entity.js';
 import type { Condition } from './condition.js';
 import { specSheet } from './spec-sheets.js';
 import { productSheetPdf } from '../pdf/product-sheet.js';
+import { syncTotals } from './variants.js';
 import type { ProductDto, ProductQueryDto } from './catalog.dto.js';
 
-const SEARCH_TEXT = `lower(translate(concat_ws(' ', p.name, p.brand, c.name, p.description, (SELECT string_agg(x->>'name', ' ') FROM jsonb_array_elements(p.colors) x)), 'àâäçéèêëîïôöùûüÀÂÄÇÉÈÊËÎÏÔÖÙÛÜ', 'aaaceeeeiioouuuaaaceeeeiioouuu'))`;
+const SEARCH_TEXT = `lower(translate(concat_ws(' ', p.name, p.brand, c.name, p.description, (SELECT string_agg(x->>'name', ' ') FROM jsonb_array_elements(p.colors || p.capacities) x)), 'àâäçéèêëîïôöùûüÀÂÄÇÉÈÊËÎÏÔÖÙÛÜ', 'aaaceeeeiioouuuaaaceeeeiioouuu'))`;
+
+/** Refuse deux noms ou deux identifiants identiques dans une même liste. */
+function distinct(entries: { id?: string; name: string }[], message: string) {
+  const ids = entries.flatMap(({ id }) => id ?? []);
+  if (new Set(entries.map(({ name }) => withoutAccents(name))).size < entries.length || new Set(ids).size < ids.length) throw new BadRequestException(message);
+}
 
 @Injectable()
 export class CatalogService {
@@ -103,22 +110,33 @@ export class CatalogService {
     await this.products.delete({ id });
   }
 
-  private async apply(product: Product, { categoryId, oldPrice, color, colors, warrantyMonths, ...fields }: ProductDto) {
+  private async apply(product: Product, { categoryId, oldPrice, color, colors, capacities, warrantyMonths, ...fields }: ProductDto) {
     if (oldPrice && oldPrice <= fields.price) throw new BadRequestException('L’ancien prix doit être supérieur au prix de vente.');
     const category = await this.categories.findOneBy({ id: categoryId });
     if (!category) throw new BadRequestException('Catégorie inconnue.');
     const categoryChanged = product.category?.id !== category.id;
     Object.assign(product, fields, { oldPrice: oldPrice ?? null, warrantyMonths: warrantyMonths ?? null, category });
     if (color) product.color = color;
+    product.colors ??= [];
+    product.capacities ??= [];
     if (colors) {
-      if (new Set(colors.map(({ name }) => withoutAccents(name))).size < colors.length) throw new BadRequestException('Deux couleurs portent le même nom.');
-      const known = new Set(product.colors?.map(({ id }) => id));
-      product.colors = colors.map(({ id, name, hex, stock, images }) => ({ id: id && known.has(id) ? id : randomUUID(), name, hex, stock, images }));
+      distinct(colors, 'Deux couleurs portent le même nom.');
+      product.colors = colors.map(({ id, ...color }) => ({ ...color, id: id ?? randomUUID() }));
     }
-    if (product.colors?.length) {
-      product.stock = product.colors.reduce((sum, { stock }) => sum + stock, 0);
-      product.color = product.colors[0].hex;
+    if (capacities) {
+      distinct(capacities, 'Deux capacités portent le même nom.');
+      product.capacities = capacities.map(({ id, oldPrice, stocks, ...capacity }) => {
+        if (oldPrice && oldPrice <= capacity.price) throw new BadRequestException(`${capacity.name} : l’ancien prix doit être supérieur au prix de vente.`);
+        const checked = Object.fromEntries(product.colors.map((color) => {
+          const stock = stocks?.[color.id] ?? 0;
+          if (!Number.isInteger(stock) || Number(stock) < 0 || Number(stock) > 100_000) throw new BadRequestException(`Stock invalide : ${capacity.name}, ${color.name}.`);
+          return [color.id, Number(stock)];
+        }));
+        return { ...capacity, id: id ?? randomUUID(), oldPrice: oldPrice ?? null, stocks: checked };
+      });
     }
+    syncTotals(product);
+    if (product.colors.length) product.color = product.colors[0].hex;
     if (categoryChanged) product.illustration = category.illustration;
     return this.products.save(product);
   }

@@ -16,6 +16,17 @@ export interface ProductColor {
   images: string[];
 }
 
+/** Capacité au choix du client, avec son propre prix. */
+export interface ProductCapacity {
+  id: string;
+  name: string;
+  price: number;
+  oldPrice: number | null;
+  stock: number;
+  /** Stock par couleur (identifiant → unités), vide si le produit n'a pas de couleurs. */
+  stocks: Record<string, number>;
+}
+
 @Entity('products')
 @Check('stock_positif', '"stock" >= 0')
 export class Product {
@@ -27,9 +38,10 @@ export class Product {
   /** Prix en francs CFA, toujours entiers. */
   @Column('int') price: number;
   @Column('int', { nullable: true }) oldPrice: number | null;
-  /** Avec des couleurs, toujours égal à la somme de leurs stocks. */
+  /** Avec des couleurs ou des capacités, toujours égal à la somme de leurs stocks (voir catalog/variants.ts). */
   @Column('int', { default: 0 }) stock: number;
   @Column('jsonb', { default: [] }) colors: ProductColor[];
+  @Column('jsonb', { default: [] }) capacities: ProductCapacity[];
   @Column('varchar', { nullable: true }) condition: Condition | null;
   /** 0 : sans garantie. Vide : non précisée. */
   @Column('int', { nullable: true }) warrantyMonths: number | null;

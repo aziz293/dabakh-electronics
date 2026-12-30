@@ -49,6 +49,10 @@ La bannière fait défiler les articles cochés « Produit vedette » et en stoc
 
 Un produit peut avoir jusqu'à 12 couleurs, chacune avec sa teinte, ses photos et son stock. Le stock du produit est alors la somme de celui des couleurs. Un clic sur une pastille change les photos, ou l'illustration s'il n'y en a aucune.
 
+## Capacités
+
+Un produit peut avoir jusqu'à 8 capacités, chacune avec son prix. S'il a aussi des couleurs, le stock se saisit pour chaque combinaison. La boutique affiche « Dès » suivi du prix le plus bas, qui sert aussi au tri et aux filtres (`apps/api/src/catalog/variants.ts`).
+
 ## État et garantie
 
 Chaque produit est neuf, reconditionné ou d'occasion, avec une garantie en mois (0 : sans garantie). Ces deux informations sont figées dans la commande et imprimées sur le reçu, avec la date de fin de garantie.

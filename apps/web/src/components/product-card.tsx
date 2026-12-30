@@ -1,10 +1,11 @@
 'use client';
 
+import { ArrowRight } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
-import { colorOf, firstColor, inColor } from '@/lib/colors';
 import { CONDITION, discount, money } from '@/lib/format';
 import type { Product } from '@/lib/types';
+import { findChoice, firstColor, inChoice, priceFrom, productUrl } from '@/lib/variants';
 import { QuickAdd } from './add-to-cart';
 import { CompareToggle } from './compare';
 import { ProductVisual } from './product-visual';
@@ -12,8 +13,8 @@ import { Swatches } from './swatches';
 
 export function ProductCard({ product }: { product: Product }) {
   const [chosen, setChosen] = useState<string>();
-  const color = colorOf(product, chosen) ?? firstColor(product);
-  const shown = inColor(product, color);
+  const color = findChoice(product, { colorId: chosen }).color ?? firstColor(product);
+  const shown = inChoice(product, { color });
   return (
     <article className="group relative flex flex-col">
       <div className="relative">
@@ -25,15 +26,18 @@ export function ProductCard({ product }: { product: Product }) {
       <div className="flex flex-1 flex-col pt-3.5">
         <p className="text-sm text-muted">{product.brand}{product.condition && `, ${CONDITION[product.condition].toLowerCase()}`}</p>
         <h3 className="mt-0.5 font-medium leading-snug tracking-normal group-hover:text-green">
-          <Link href={`/produit/${product.slug}${chosen ? `?couleur=${chosen}` : ''}`} className="after:absolute after:inset-0 after:rounded-2xl">{product.name}</Link>
+          <Link href={productUrl(product, { colorId: chosen })} className="after:absolute after:inset-0 after:rounded-2xl">{product.name}</Link>
         </h3>
         {product.colors.length > 1 && <div className="relative z-10 mt-1 self-start"><Swatches small colors={product.colors} value={color?.id} onChange={setChosen} /></div>}
         <div className="mt-auto flex items-end justify-between gap-2 pt-2.5">
           <p className="font-display leading-tight">
             {product.oldPrice && <s className="block text-sm text-muted">{money(product.oldPrice)}</s>}
-            <span className="whitespace-nowrap font-semibold tracking-tight sm:text-lg">{money(product.price)}</span>
+            <span className="whitespace-nowrap font-semibold tracking-tight sm:text-lg">{priceFrom(product)}</span>
           </p>
-          <QuickAdd product={{ id: product.id, colorId: color?.id, name: shown.name, stock: shown.stock }} />
+          {/* Le prix dépend de la capacité : elle se choisit sur la fiche. */}
+          {product.capacities.length
+            ? shown.stock > 0 && <Link href={productUrl(product, { colorId: chosen })} aria-label={`Choisir la capacité, ${product.name}`} className="relative z-10 grid size-10 shrink-0 place-items-center rounded-full bg-sun text-forest transition-colors hover:bg-forest hover:text-sun sm:size-11"><ArrowRight className="size-5" strokeWidth={2.5} /></Link>
+            : <QuickAdd product={{ id: product.id, colorId: color?.id, name: shown.name, stock: shown.stock }} />}
         </div>
       </div>
     </article>

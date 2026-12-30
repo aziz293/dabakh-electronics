@@ -323,3 +323,44 @@ test('couleurs : stock séparé, pas de survente, annulation et total', () =>
     await cancel(sale.data.id);
     assert.deepEqual(await read(), [1, 1]);
   }));
+
+test('capacités : prix et stock par combinaison avec les couleurs', () =>
+  withProduct(1, async ({ admin, product, body }) => {
+    const [black, blue, small, large] = Array.from({ length: 4 }, () => crypto.randomUUID());
+    const color = (id, name) => ({ id, name, hex: '#112233', stock: 0, images: [] });
+    const capacity = (id, name, price, stocks, extra) => ({ id, name, price, stock: 0, stocks, ...extra });
+    const save = (capacities, colors, extra) => call(`/admin/products/${product.id}`, { method: 'PUT', cookie: admin, body: { ...body, capacities, colors, ...extra } });
+    const colors = [color(black, 'Noir'), color(blue, 'Bleu')];
+    const good = [capacity(large, '256 Go', 20000, { [black]: 1 }, { oldPrice: 25000 }), capacity(small, '128 Go', 15000, { [black]: 2, [blue]: 3 })];
+
+    assert.equal((await save([good[0], { ...good[1], name: '256 GO' }], colors)).status, 400);
+    assert.equal((await save([{ ...good[0], oldPrice: 10 }], colors)).status, 400);
+    for (const bad of [-1, 1.5, '3', {}]) assert.equal((await save([{ ...good[0], stocks: { [black]: bad } }], colors)).status, 400);
+    const saved = (await save(good, colors, { price: 1, stock: 99, specs: [{ label: 'Stockage', value: '128 Go' }] })).data;
+    assert.deepEqual([saved.price, saved.oldPrice, saved.stock, saved.colors.map((c) => c.stock)], [15000, null, 6, [3, 3]]);
+    const { sheet } = (await call(`/products/${product.slug}`)).data;
+    assert.deepEqual(sheet.find(({ title }) => title === 'Au choix').specs.map(({ value }) => value), ['256 Go, 128 Go', 'Noir, Bleu']);
+    assert.ok(!JSON.stringify(sheet).includes('Stockage'));
+
+    const order = (items) => call('/orders', { method: 'POST', body: { ...customer, items: items.map(([capacityId, colorId, quantity]) => ({ productId: product.id, capacityId, colorId, quantity })) } });
+    assert.equal((await order([[undefined, black, 1]])).status, 400);
+    assert.equal((await order([[small, undefined, 1]])).status, 400);
+    assert.equal((await order([[large, blue, 1]])).status, 409);
+    const race = await Promise.all(Array.from({ length: 6 }, () => order([[large, black, 1], [small, blue, 1]])));
+    const won = race.filter(({ status }) => status === 201);
+    assert.equal(won.length, 1);
+    assert.equal(won[0].data.total, 35000);
+    assert.deepEqual(won[0].data.items.map(({ name }) => name).sort(), ['Produit de test, 128 Go, Bleu', 'Produit de test, 256 Go, Noir']);
+    const read = async () => { const p = (await call(`/admin/products/${product.id}`, { cookie: admin })).data; return [p.stock, ...p.capacities.map((c) => c.stock), ...p.colors.map((c) => c.stock)]; };
+    assert.deepEqual(await read(), [4, 0, 4, 2, 2]);
+    await call(`/admin/orders/${won[0].data.id}`, { method: 'PATCH', body: { status: 'cancelled' }, cookie: admin });
+    assert.deepEqual(await read(), [6, 1, 5, 3, 3]);
+
+    // Capacités sans couleurs, puis plus rien : le stock saisi reprend la main.
+    const plain = (await save([{ ...good[1], stock: 7 }], [])).data;
+    assert.deepEqual([plain.stock, plain.capacities[0].stock, plain.price], [7, 7, 15000]);
+    assert.equal((await order([[small, undefined, 2]])).status, 201);
+    assert.deepEqual(await read(), [5, 5]);
+    const none = (await save([], [], { price: 9000, stock: 4 })).data;
+    assert.deepEqual([none.stock, none.price], [4, 9000]);
+  }));

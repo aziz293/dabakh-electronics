@@ -4,9 +4,8 @@ import { Pause, Play } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { mainPhoto } from '@/lib/colors';
-import { money } from '@/lib/format';
 import type { Product } from '@/lib/types';
+import { mainPhoto, priceFrom } from '@/lib/variants';
 import { Device } from './device';
 
 const DELAY = 4500;
@@ -60,7 +59,7 @@ export function Hero({ products }: { products: Product[] }) {
             <div className="mt-6 text-center" aria-live={playing && !held ? 'off' : 'polite'}>
               <p className="text-sm text-white/70">Produit vedette</p>
               <Link href={`/produit/${product.slug}`} className="block truncate font-display text-lg font-medium hover:text-sun">{product.name}</Link>
-              <p className="font-display text-sun-soft">{money(product.price)}</p>
+              <p className="font-display text-sun-soft">{priceFrom(product)}</p>
             </div>
             {count > 1 && (
               <div className="mt-2 flex items-center justify-center">

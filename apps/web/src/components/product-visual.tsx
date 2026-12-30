@@ -1,6 +1,6 @@
 import Image from 'next/image';
 import type { Product } from '@/lib/types';
-import { mainPhoto } from '@/lib/colors';
+import { mainPhoto } from '@/lib/variants';
 import { Device } from './device';
 
 /** Photo du produit si elle existe, sinon son illustration, sur un fond teinté par sa couleur. */

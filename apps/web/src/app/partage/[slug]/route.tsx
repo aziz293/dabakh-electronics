@@ -3,11 +3,11 @@ import { join } from 'node:path';
 import { ImageResponse } from 'next/og';
 import sharp from 'sharp';
 import { Device } from '@/components/device';
-import { mainPhoto } from '@/lib/colors';
-import { discount, money, terms } from '@/lib/format';
+import { discount, terms } from '@/lib/format';
 import { api, API } from '@/lib/server';
 import { site } from '@/lib/site';
 import type { ProductSheet } from '@/lib/types';
+import { mainPhoto, priceFrom } from '@/lib/variants';
 
 const font = (name: string) => readFile(join(process.cwd(), 'assets', name));
 const png = (data: Buffer) => `data:image/png;base64,${data.toString('base64')}`;
@@ -51,7 +51,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ slug: stri
             <div style={{ display: 'flex', fontSize: 28, opacity: 0.8 }}>{[product.brand, terms(product)].filter(Boolean).join(', ')}</div>
             <div style={{ display: 'block', lineClamp: 3, fontSize: product.name.length > 34 ? 50 : 62, fontWeight: 600, lineHeight: 1.08, letterSpacing: -1.5, marginTop: 6 }}>{product.name}</div>
             <div style={{ display: 'flex', alignItems: 'center', marginTop: 30 }}>
-              <div style={{ display: 'flex', background: '#FFB914', color: '#06382A', borderRadius: 60, padding: '10px 30px 13px', fontSize: 42, fontWeight: 600 }}>{money(product.price)}</div>
+              <div style={{ display: 'flex', background: '#FFB914', color: '#06382A', borderRadius: 60, padding: '10px 30px 13px', fontSize: 42, fontWeight: 600 }}>{priceFrom(product)}</div>
               {product.oldPrice ? <div style={{ display: 'flex', fontSize: 34, fontWeight: 600, color: '#FFCF4B', marginLeft: 22 }}>{`-${discount(product.price, product.oldPrice)} %`}</div> : null}
             </div>
           </div>

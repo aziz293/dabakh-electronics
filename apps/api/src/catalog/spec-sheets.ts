@@ -60,10 +60,15 @@ export interface SpecGroup {
 
 const key = (label: string) => label.trim().toLowerCase().replace(/'/g, '’');
 
+const names = (entries: { name: string }[]) => entries.map(({ name }) => name).join(', ');
+
 /** Range les caractéristiques d'un produit par rubrique. Les champs hors modèle vont dans « Autres informations ». */
-export function specSheet({ specs, category, colors, ...terms }: Pick<Product, 'specs' | 'category' | 'colors' | 'condition' | 'warrantyMonths'>): SpecGroup[] {
+export function specSheet({ specs, category, colors, capacities, ...terms }: Pick<Product, 'specs' | 'category' | 'colors' | 'capacities' | 'condition' | 'warrantyMonths'>): SpecGroup[] {
   const template = SPEC_TEMPLATES[category.slug] ?? {};
   const offer = [{ label: 'État', value: conditionLabel(terms) }, { label: 'Garantie', value: warrantyLabel(terms) }].filter((spec): spec is Spec => !!spec.value);
+  const options = [{ label: 'Capacités', value: names(capacities) }, { label: 'Couleurs', value: names(colors) }].filter(({ value }) => value);
+  // Quand la capacité est au choix, une ligne « Stockage » unique serait fausse.
+  if (capacities.length) specs = specs.filter(({ label }) => key(label) !== 'stockage');
   const left = new Set(specs);
   const groups = Object.entries(template).map(([title, labels]) => ({
     title,
@@ -73,5 +78,5 @@ export function specSheet({ specs, category, colors, ...terms }: Pick<Product, '
       return found;
     }),
   }));
-  return [{ title: 'État et garantie', specs: offer }, { title: 'Couleurs', specs: colors.length ? [{ label: 'Coloris', value: colors.map(({ name }) => name).join(', ') }] : [] }, ...groups, { title: 'Autres informations', specs: [...left] }].filter((group) => group.specs.length);
+  return [{ title: 'État et garantie', specs: offer }, { title: 'Au choix', specs: options }, ...groups, { title: 'Autres informations', specs: [...left] }].filter((group) => group.specs.length);
 }
