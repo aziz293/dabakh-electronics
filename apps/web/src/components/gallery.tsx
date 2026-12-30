@@ -7,7 +7,7 @@ import { ProductVisual } from './product-visual';
 
 export function Gallery({ product }: { product: Product }) {
   const [current, setCurrent] = useState(0);
-  const shown = { ...product, images: product.images.slice(current, current + 1) };
+  const shown = { ...product, colors: [], images: product.images.slice(current, current + 1) };
   return (
     <div className="power-on">
       <ProductVisual product={shown} sizes="(min-width: 1024px) 600px, 100vw" className={`rounded-3xl ${product.images.length ? 'border border-line' : ''}`} />

@@ -2,10 +2,11 @@ export interface Category { id: string; slug: string; name: string; illustration
 export type Condition = 'new' | 'refurbished' | 'used';
 /** État et garantie en mois. Vide : non précisé ; 0 mois : sans garantie. */
 export interface Terms { condition: Condition | null; warrantyMonths: number | null }
+export interface ProductColor { id: string; name: string; hex: string; stock: number; images: string[] }
 export interface Product extends Terms {
   id: string; slug: string; name: string; brand: string; description: string;
   price: number; oldPrice: number | null; stock: number;
-  specs: { label: string; value: string }[]; images: string[];
+  specs: { label: string; value: string }[]; images: string[]; colors: ProductColor[];
   illustration: string; color: string; featured: boolean; active: boolean;
   category: Omit<Category, 'count'>;
 }

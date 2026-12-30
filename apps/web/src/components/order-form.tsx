@@ -11,7 +11,7 @@ import { Field, FormError } from './field';
 export const LAST_ORDER = 'dabakh.derniere-commande';
 
 /** Enregistre la commande, puis passe à WhatsApp pour convenir du paiement et de la livraison. */
-export function OrderForm({ user, items, onError }: { user: User | null; items: { product: Product; quantity: number }[]; onError: () => void }) {
+export function OrderForm({ user, items, onError }: { user: User | null; items: { product: Product; colorId?: string; quantity: number }[]; onError: () => void }) {
   const router = useRouter();
   const { replace } = useCart();
   const [error, setError] = useState('');
@@ -23,7 +23,7 @@ export function OrderForm({ user, items, onError }: { user: User | null; items: 
     setError('');
     setSending(true);
     try {
-      const order = await request<Order>('/orders', { method: 'POST', body: { ...data, items: items.map(({ product, quantity }) => ({ productId: product.id, quantity })) } });
+      const order = await request<Order>('/orders', { method: 'POST', body: { ...data, items: items.map(({ product, colorId, quantity }) => ({ productId: product.id, colorId, quantity })) } });
       try { sessionStorage.setItem(LAST_ORDER, JSON.stringify({ ...order, toSend: true })); } catch {}
       router.push(`/commande/merci?numero=${order.number}`);
       replace([]);

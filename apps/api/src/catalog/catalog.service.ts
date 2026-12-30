@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import { randomUUID } from 'node:crypto';
 import { In, Repository, type SelectQueryBuilder } from 'typeorm';
 import { slugify, withoutAccents } from '../common.js';
 import { Category } from '../entities/category.entity.js';
@@ -9,7 +10,7 @@ import { specSheet } from './spec-sheets.js';
 import { productSheetPdf } from '../pdf/product-sheet.js';
 import type { ProductDto, ProductQueryDto } from './catalog.dto.js';
 
-const SEARCH_TEXT = `lower(translate(concat_ws(' ', p.name, p.brand, c.name, p.description), 'àâäçéèêëîïôöùûüÀÂÄÇÉÈÊËÎÏÔÖÙÛÜ', 'aaaceeeeiioouuuaaaceeeeiioouuu'))`;
+const SEARCH_TEXT = `lower(translate(concat_ws(' ', p.name, p.brand, c.name, p.description, (SELECT string_agg(x->>'name', ' ') FROM jsonb_array_elements(p.colors) x)), 'àâäçéèêëîïôöùûüÀÂÄÇÉÈÊËÎÏÔÖÙÛÜ', 'aaaceeeeiioouuuaaaceeeeiioouuu'))`;
 
 @Injectable()
 export class CatalogService {
@@ -102,13 +103,22 @@ export class CatalogService {
     await this.products.delete({ id });
   }
 
-  private async apply(product: Product, { categoryId, oldPrice, color, warrantyMonths, ...fields }: ProductDto) {
+  private async apply(product: Product, { categoryId, oldPrice, color, colors, warrantyMonths, ...fields }: ProductDto) {
     if (oldPrice && oldPrice <= fields.price) throw new BadRequestException('L’ancien prix doit être supérieur au prix de vente.');
     const category = await this.categories.findOneBy({ id: categoryId });
     if (!category) throw new BadRequestException('Catégorie inconnue.');
     const categoryChanged = product.category?.id !== category.id;
     Object.assign(product, fields, { oldPrice: oldPrice ?? null, warrantyMonths: warrantyMonths ?? null, category });
     if (color) product.color = color;
+    if (colors) {
+      if (new Set(colors.map(({ name }) => withoutAccents(name))).size < colors.length) throw new BadRequestException('Deux couleurs portent le même nom.');
+      const known = new Set(product.colors?.map(({ id }) => id));
+      product.colors = colors.map(({ id, name, hex, stock, images }) => ({ id: id && known.has(id) ? id : randomUUID(), name, hex, stock, images }));
+    }
+    if (product.colors?.length) {
+      product.stock = product.colors.reduce((sum, { stock }) => sum + stock, 0);
+      product.color = product.colors[0].hex;
+    }
     if (categoryChanged) product.illustration = category.illustration;
     return this.products.save(product);
   }

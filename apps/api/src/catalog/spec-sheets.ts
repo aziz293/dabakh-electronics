@@ -61,7 +61,7 @@ export interface SpecGroup {
 const key = (label: string) => label.trim().toLowerCase().replace(/'/g, '’');
 
 /** Range les caractéristiques d'un produit par rubrique. Les champs hors modèle vont dans « Autres informations ». */
-export function specSheet({ specs, category, ...terms }: Pick<Product, 'specs' | 'category' | 'condition' | 'warrantyMonths'>): SpecGroup[] {
+export function specSheet({ specs, category, colors, ...terms }: Pick<Product, 'specs' | 'category' | 'colors' | 'condition' | 'warrantyMonths'>): SpecGroup[] {
   const template = SPEC_TEMPLATES[category.slug] ?? {};
   const offer = [{ label: 'État', value: conditionLabel(terms) }, { label: 'Garantie', value: warrantyLabel(terms) }].filter((spec): spec is Spec => !!spec.value);
   const left = new Set(specs);
@@ -73,5 +73,5 @@ export function specSheet({ specs, category, ...terms }: Pick<Product, 'specs' |
       return found;
     }),
   }));
-  return [{ title: 'État et garantie', specs: offer }, ...groups, { title: 'Autres informations', specs: [...left] }].filter((group) => group.specs.length);
+  return [{ title: 'État et garantie', specs: offer }, { title: 'Couleurs', specs: colors.length ? [{ label: 'Coloris', value: colors.map(({ name }) => name).join(', ') }] : [] }, ...groups, { title: 'Autres informations', specs: [...left] }].filter((group) => group.specs.length);
 }

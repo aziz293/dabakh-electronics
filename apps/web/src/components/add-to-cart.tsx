@@ -2,12 +2,9 @@
 
 import { Minus, Plus, ShoppingBag } from 'lucide-react';
 import { useState } from 'react';
-import type { Product } from '@/lib/types';
-import { MAX_QUANTITY, useCart } from './cart';
+import { type CartItem, MAX_QUANTITY, useCart } from './cart';
 
-type Item = Pick<Product, 'id' | 'name' | 'stock'>;
-
-export function QuickAdd({ product }: { product: Item }) {
+export function QuickAdd({ product }: { product: CartItem }) {
   const { add } = useCart();
   if (!product.stock) return null;
   return (
@@ -28,7 +25,7 @@ export function Quantity({ value, max, onChange, label }: { value: number; max: 
   );
 }
 
-export function AddToCart({ product }: { product: Item }) {
+export function AddToCart({ product }: { product: CartItem }) {
   const { add } = useCart();
   const [quantity, setQuantity] = useState(1);
   if (!product.stock) return <button type="button" disabled className="btn-green w-full">En rupture de stock</button>;

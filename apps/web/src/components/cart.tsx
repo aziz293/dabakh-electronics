@@ -4,16 +4,19 @@ import { Check, X } from 'lucide-react';
 import Link from 'next/link';
 import { createContext, use, useCallback, useEffect, useMemo, useState } from 'react';
 import { request } from '@/lib/client';
+import { colorOf, inColor } from '@/lib/colors';
 import type { Product } from '@/lib/types';
 
-export interface CartLine { id: string; quantity: number }
+export interface CartLine { id: string; colorId?: string; quantity: number }
+export type CartItem = Pick<Product, 'id' | 'name' | 'stock'> & { colorId?: string };
+const same = (a: Pick<CartLine, 'id' | 'colorId'>, b: Pick<CartLine, 'id' | 'colorId'>) => a.id === b.id && a.colorId === b.colorId;
 interface Cart {
   /** Faux tant que le panier enregistré n'a pas été lu. */
   ready: boolean;
   lines: CartLine[];
   count: number;
-  add: (product: Pick<Product, 'id' | 'name' | 'stock'>, quantity: number) => void;
-  setQuantity: (id: string, quantity: number) => void;
+  add: (item: CartItem, quantity: number) => void;
+  setQuantity: (line: Pick<CartLine, 'id' | 'colorId'>, quantity: number) => void;
   replace: (lines: CartLine[]) => void;
 }
 
@@ -25,7 +28,7 @@ function read(): CartLine[] {
   try {
     const saved: unknown = JSON.parse(localStorage.getItem(KEY) ?? '[]');
     if (!Array.isArray(saved)) return [];
-    return saved.filter((line) => typeof line?.id === 'string' && Number.isInteger(line.quantity) && line.quantity > 0);
+    return saved.filter((line) => typeof line?.id === 'string' && Number.isInteger(line.quantity) && line.quantity > 0 && ['string', 'undefined'].includes(typeof line.colorId));
   } catch {
     return [];
   }
@@ -62,12 +65,13 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     lines,
     count: lines.reduce((sum, line) => sum + line.quantity, 0),
     replace,
-    setQuantity: (id, quantity) => replace(quantity > 0 ? lines.map((line) => (line.id === id ? { id, quantity } : line)) : lines.filter((line) => line.id !== id)),
-    add: ({ id, name, stock }, quantity) => {
-      const current = lines.find((line) => line.id === id)?.quantity ?? 0;
+    setQuantity: (item, quantity) => replace(quantity > 0 ? lines.map((line) => (same(line, item) ? { ...line, quantity } : line)) : lines.filter((line) => !same(line, item))),
+    add: ({ id, colorId, name, stock }, quantity) => {
+      const item = { id, colorId };
+      const current = lines.find((line) => same(line, item))?.quantity ?? 0;
       const next = Math.min(current + quantity, stock, MAX_QUANTITY);
       if (next === current) return setNotice(`Quantité maximale déjà dans le panier : ${name}`);
-      replace(current ? lines.map((line) => (line.id === id ? { id, quantity: next } : line)) : [...lines, { id, quantity: next }]);
+      replace(current ? lines.map((line) => (same(line, item) ? { ...item, quantity: next } : line)) : [...lines, { ...item, quantity: next }]);
       setNotice(`Ajouté au panier : ${name}`);
     },
   }), [lines, ready, replace]);
@@ -109,17 +113,20 @@ export function useCartDetails() {
     const saved = read();
     if (!saved.length) { setProducts([]); return; }
     setError('');
-    request<Product[]>(`/products/by-ids?ids=${saved.map((line) => line.id).join(',')}`)
+    request<Product[]>(`/products/by-ids?ids=${[...new Set(saved.map((line) => line.id))].join(',')}`)
       .then((found) => {
         if (stale) return;
         const messages: string[] = [];
         const next = saved.flatMap((line) => {
-          const product = found.find(({ id }) => id === line.id);
+          const base = found.find(({ id }) => id === line.id);
+          const color = base && colorOf(base, line.colorId);
+          if (base?.colors.length && !color) { messages.push(`${base.name} : choisissez à nouveau la couleur, l’article a été retiré.`); return []; }
+          const product = base && inColor(base, color);
           if (!product) { messages.push('Un article qui n’est plus en vente a été retiré.'); return []; }
           if (!product.stock) { messages.push(`${product.name} est en rupture : article retiré.`); return []; }
           const max = Math.min(product.stock, MAX_QUANTITY);
           if (line.quantity > max) messages.push(`${product.name} : quantité ramenée à ${max}, le stock restant.`);
-          return [{ id: line.id, quantity: Math.min(line.quantity, max) }];
+          return [{ ...line, colorId: color?.id, quantity: Math.min(line.quantity, max) }];
         });
         setProducts(found);
         if (messages.length) { setChanges(messages); replace(next); }
@@ -130,7 +137,8 @@ export function useCartDetails() {
 
   const items = lines.flatMap((line) => {
     const product = products?.find(({ id }) => id === line.id);
-    return product ? [{ product, quantity: line.quantity }] : [];
+    const color = product && colorOf(product, line.colorId);
+    return product && (color || !product.colors.length) ? [{ product: inColor(product, color), colorId: color?.id, quantity: line.quantity }] : [];
   });
   return {
     items,

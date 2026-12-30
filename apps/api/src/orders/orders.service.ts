@@ -1,12 +1,12 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { randomInt } from 'node:crypto';
-import { DataSource, EntityManager, In, Repository } from 'typeorm';
+import { DataSource, Repository } from 'typeorm';
 import { Order, OrderItem, type OrderStatus } from '../entities/order.entity.js';
-import { Product } from '../entities/product.entity.js';
 import type { User } from '../entities/user.entity.js';
 import { receiptPdf } from '../pdf/receipt.js';
 import type { CreateOrderDto, CreateSaleDto, OrdersQueryDto } from './orders.dto.js';
+import { colorOf, returnStock, takeStock } from './stock.js';
 
 const PAGE_SIZE = 20;
 
@@ -18,19 +18,19 @@ export class OrdersService {
   ) {}
 
   create(dto: CreateOrderDto, user?: User) {
-    const quantities = new Map<string, number>();
-    for (const { productId, quantity } of dto.items) quantities.set(productId, (quantities.get(productId) ?? 0) + quantity);
+    // Une seule ligne par article et par couleur.
+    const lines = new Map<string, CreateOrderDto['items'][number]>();
+    for (const line of dto.items) {
+      const key = `${line.productId} ${line.colorId ?? ''}`;
+      lines.set(key, { ...line, quantity: line.quantity + (lines.get(key)?.quantity ?? 0) });
+    }
     return this.db.transaction(async (tx) => {
-      const products = await tx.findBy(Product, { id: In([...quantities.keys()]), active: true });
-      if (products.length !== quantities.size) throw new ConflictException('Un article de votre panier n’est plus en vente. Actualisez votre panier.');
-
-      // Toujours dans le même ordre, pour que deux commandes simultanées ne se bloquent pas.
-      products.sort((a, b) => a.id.localeCompare(b.id));
-      for (const product of products) await takeStock(tx, product, quantities.get(product.id)!, 'Actualisez votre panier.');
-
-      const items = products.map((product) =>
-        tx.create(OrderItem, { productId: product.id, name: product.name, unitPrice: product.price, quantity: quantities.get(product.id)!, condition: product.condition, warrantyMonths: product.warrantyMonths }),
-      );
+      const products = await takeStock(tx, [...lines.values()], { advice: 'Actualisez votre panier.', missing: 'Un article de votre panier n’est plus en vente. Actualisez votre panier.', activeOnly: true });
+      const items = [...lines.values()].map(({ productId, colorId, quantity }) => {
+        const product = products.get(productId)!;
+        const color = colorOf(product, colorId);
+        return tx.create(OrderItem, { productId, colorId: color?.id ?? null, name: color ? `${product.name}, ${color.name}` : product.name, unitPrice: product.price, quantity, condition: product.condition, warrantyMonths: product.warrantyMonths });
+      });
       const total = items.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0);
       const order = await tx.save(
         tx.create(Order, {
@@ -83,13 +83,8 @@ export class OrdersService {
     const total = dto.items.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0);
     if (total > 2_000_000_000) throw new BadRequestException('Le total est trop élevé. Vérifiez les prix et les quantités.');
 
-    const quantities = new Map<string, number>();
-    for (const { productId, quantity } of dto.items) if (productId) quantities.set(productId, (quantities.get(productId) ?? 0) + quantity);
     return this.db.transaction(async (tx) => {
-      const products = await tx.findBy(Product, { id: In([...quantities.keys()]) });
-      if (products.length !== quantities.size) throw new ConflictException('Un article n’est plus au catalogue. Actualisez la page.');
-      products.sort((a, b) => a.id.localeCompare(b.id));
-      for (const product of products) await takeStock(tx, product, quantities.get(product.id)!, 'Corrigez le stock du produit ou décochez « Retirer du stock ».');
+      await takeStock(tx, dto.items, { advice: 'Corrigez le stock du produit ou décochez « Retirer du stock ».', missing: 'Un article n’est plus au catalogue. Actualisez la page.', activeOnly: false });
       const order = await tx.save(
         tx.create(Order, {
           number: orderNumber(),
@@ -101,7 +96,7 @@ export class OrdersService {
           total,
           soldAt,
           user: null,
-          items: dto.items.map(({ productId, condition, warrantyMonths, ...line }) => tx.create(OrderItem, { ...line, productId: productId ?? null, condition: condition ?? null, warrantyMonths: warrantyMonths ?? null })),
+          items: dto.items.map(({ productId, colorId, condition, warrantyMonths, ...line }) => tx.create(OrderItem, { ...line, productId: productId ?? null, colorId: (productId && colorId) || null, condition: condition ?? null, warrantyMonths: warrantyMonths ?? null })),
         }),
       );
       return present(order);
@@ -117,9 +112,7 @@ export class OrdersService {
       if (order.status !== 'pending' && !correction) throw new BadRequestException('Cette commande est déjà terminée.');
       if (status === 'pending') throw new BadRequestException('Ce changement de statut n’est pas possible.');
       order.items = await tx.findBy(OrderItem, { order: { id } });
-      if (status === 'cancelled') {
-        for (const item of order.items) if (item.productId) await tx.increment(Product, { id: item.productId }, 'stock', item.quantity);
-      }
+      if (status === 'cancelled') await returnStock(tx, order.items);
       if (status === 'sold') order.soldAt = new Date();
       await tx.update(Order, { id }, { status, soldAt: order.soldAt });
       order.status = status;
@@ -137,17 +130,6 @@ export class OrdersService {
     const lowStock = await this.db.query('SELECT id, name, stock FROM products WHERE active AND stock <= 3 ORDER BY stock, name LIMIT 8');
     return { ...totals, lowStock };
   }
-}
-
-/** Retire l'article du stock seulement s'il en reste assez, même si plusieurs ventes arrivent en même temps. */
-async function takeStock(tx: EntityManager, product: Product, quantity: number, advice: string) {
-  const { affected } = await tx
-    .createQueryBuilder()
-    .update(Product)
-    .set({ stock: () => '"stock" - :quantity' })
-    .where('id = :id AND stock >= :quantity', { id: product.id, quantity })
-    .execute();
-  if (!affected) throw new ConflictException(`Stock insuffisant pour « ${product.name} ». ${advice}`);
 }
 
 function orderNumber() {

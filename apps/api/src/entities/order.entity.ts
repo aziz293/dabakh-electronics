@@ -37,5 +37,7 @@ export class OrderItem {
   @Column('int', { nullable: true }) warrantyMonths: number | null;
   @Index() @ManyToOne(() => Order, (order) => order.items, { nullable: false, onDelete: 'CASCADE' }) order: Relation<Order>;
   @Column('uuid', { nullable: true }) productId: string | null;
+  /** Couleur choisie, pour rendre le stock si la commande est annulée. Son nom est déjà dans celui de l'article. */
+  @Column('uuid', { nullable: true }) colorId: string | null;
   @ManyToOne(() => Product, { nullable: true, onDelete: 'SET NULL' }) product: Relation<Product> | null;
 }

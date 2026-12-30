@@ -279,3 +279,47 @@ test('garantie : dernier jour, même en fin de mois', async () => {
   assert.equal(end('2026-08-31', 6), '2027-02-28');
   assert.equal(end('2026-11-15', 3), '2027-02-15');
 });
+
+test('couleurs : stock séparé, pas de survente, annulation et total', () =>
+  withProduct(1, async ({ admin, product, body }) => {
+    const save = (colors, extra) => call(`/admin/products/${product.id}`, { method: 'PUT', cookie: admin, body: { ...body, colors, ...extra } });
+    const color = (name, stock, id) => ({ id, name, hex: '#112233', stock, images: [] });
+    assert.equal((await save([color('Noir', 1), color('noir', 1)])).status, 400);
+    assert.equal((await save([{ ...color('Noir', 1), hex: 'red;}' }])).status, 400);
+    const saved = (await save([color('Noir', 3), color('Bleu nuit', 1)], { stock: 99 })).data;
+    assert.equal(saved.stock, 4);
+    const [black, blue] = saved.colors;
+    const read = async () => { const p = (await call(`/admin/products/${product.id}`, { cookie: admin })).data; return [p.stock, ...p.colors.map(({ stock }) => stock)]; };
+    const order = (items) => call('/orders', { method: 'POST', body: { ...customer, items: items.map(([colorId, quantity]) => ({ productId: product.id, colorId, quantity })) } });
+
+    assert.equal((await order([[undefined, 1]])).status, 400);
+    assert.equal((await order([[crypto.randomUUID(), 1]])).status, 400);
+    assert.equal((await order([[blue.id, 2]])).status, 409);
+    // Une ligne impossible annule toute la commande.
+    assert.equal((await order([[black.id, 1], [blue.id, 2]])).status, 409);
+    assert.deepEqual(await read(), [4, 3, 1]);
+
+    const race = await Promise.all(Array.from({ length: 8 }, () => order([[black.id, 1]])));
+    assert.equal(race.filter(({ status }) => status === 201).length, 3);
+    assert.deepEqual(await read(), [1, 0, 1]);
+
+    const last = await order([[blue.id, 1]]);
+    assert.equal(last.data.items[0].name, 'Produit de test, Bleu nuit');
+    const cancel = (id) => call(`/admin/orders/${id}`, { method: 'PATCH', body: { status: 'cancelled' }, cookie: admin });
+    await cancel(last.data.id);
+    await cancel(race.find(({ status }) => status === 201).data.id);
+    assert.deepEqual(await read(), [2, 1, 1]);
+
+    // Les couleurs gardent leur identifiant quand on modifie le produit, et restent si on ne les envoie pas.
+    assert.equal((await save([color('Noir intense', 5, black.id), color('Bleu nuit', 1, blue.id)])).data.colors[0].id, black.id);
+    assert.equal((await save(undefined)).data.stock, 6);
+    assert.ok((await call('/products?q=test intense')).data.items.some(({ id }) => id === product.id));
+    const sale = await call('/admin/sales', { method: 'POST', cookie: admin, body: { customerName: 'Client', soldOn: new Date().toISOString().slice(0, 10), items: [{ productId: product.id, colorId: black.id, name: 'Produit de test, Noir intense', unitPrice: 1, quantity: 2 }] } });
+    assert.equal(sale.status, 201);
+    assert.deepEqual(await read(), [4, 3, 1]);
+
+    // Couleur supprimée depuis la vente : le total reste juste.
+    await save([color('Bleu nuit', 1, blue.id)]);
+    await cancel(sale.data.id);
+    assert.deepEqual(await read(), [1, 1]);
+  }));

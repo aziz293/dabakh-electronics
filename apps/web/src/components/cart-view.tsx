@@ -40,17 +40,17 @@ export function CartView({ user }: { user: User | null }) {
       <CartChanges changes={changes} />
       <div className="grid items-start gap-10 lg:grid-cols-[1fr_24rem] lg:gap-14">
         <ul className="divide-y divide-line border-y border-line">
-          {items.map(({ product, quantity }) => (
-            <li key={product.id} className="grid grid-cols-[6rem_1fr] gap-4 py-5 sm:grid-cols-[8rem_1fr] sm:gap-6">
+          {items.map(({ product, colorId, quantity }) => (
+            <li key={`${product.id} ${colorId ?? ''}`} className="grid grid-cols-[6rem_1fr] gap-4 py-5 sm:grid-cols-[8rem_1fr] sm:gap-6">
               <ProductVisual product={product} sizes="150px" className="self-start rounded-xl" />
               <div className="flex min-w-0 flex-col justify-between gap-4">
                 <div className="flex flex-wrap justify-between gap-x-6 gap-y-1">
-                  <div><p className="text-sm text-muted">{[product.brand, terms(product)].filter(Boolean).join(', ')}</p><h2 className="text-lg font-medium"><Link href={`/produit/${product.slug}`} className="hover:text-green">{product.name}</Link></h2></div>
+                  <div><p className="text-sm text-muted">{[product.brand, terms(product)].filter(Boolean).join(', ')}</p><h2 className="text-lg font-medium"><Link href={`/produit/${product.slug}${colorId ? `?couleur=${colorId}` : ''}`} className="hover:text-green">{product.name}</Link></h2></div>
                   <p className="font-display text-lg font-semibold">{money(product.price * quantity)}</p>
                 </div>
                 <div className="flex items-center justify-between gap-3">
-                  <Quantity value={quantity} max={Math.min(product.stock, MAX_QUANTITY)} onChange={(value) => setQuantity(product.id, value)} label={`Quantité, ${product.name}`} />
-                  <button type="button" onClick={() => setQuantity(product.id, 0)} aria-label={`Retirer ${product.name}`} className="inline-flex min-h-11 items-center gap-2 px-2 text-muted hover:text-alert"><Trash2 className="size-4.5" aria-hidden /><span className="max-sm:sr-only">Retirer</span></button>
+                  <Quantity value={quantity} max={Math.min(product.stock, MAX_QUANTITY)} onChange={(value) => setQuantity({ id: product.id, colorId }, value)} label={`Quantité, ${product.name}`} />
+                  <button type="button" onClick={() => setQuantity({ id: product.id, colorId }, 0)} aria-label={`Retirer ${product.name}`} className="inline-flex min-h-11 items-center gap-2 px-2 text-muted hover:text-alert"><Trash2 className="size-4.5" aria-hidden /><span className="max-sm:sr-only">Retirer</span></button>
                 </div>
               </div>
             </li>

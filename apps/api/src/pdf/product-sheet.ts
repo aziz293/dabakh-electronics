@@ -8,7 +8,7 @@ export function productSheetPdf(product: Product) {
   const sheet = new Sheet(`Fiche technique ${product.name}`);
   const { doc, left, width } = sheet;
   // PDF ne sait pas afficher le WebP : on prend la première photo JPG ou PNG.
-  const photo = product.images.find((image) => /\.(jpg|png)$/.test(image));
+  const photo = [...product.images, ...product.colors.flatMap(({ images }) => images)].find((image) => /\.(jpg|png)$/.test(image));
   const top = sheet.y;
   let textWidth = width;
   if (photo) {

@@ -7,6 +7,15 @@ export interface Spec {
   value: string;
 }
 
+/** Couleur au choix du client, avec son propre stock et ses propres photos. */
+export interface ProductColor {
+  id: string;
+  name: string;
+  hex: string;
+  stock: number;
+  images: string[];
+}
+
 @Entity('products')
 @Check('stock_positif', '"stock" >= 0')
 export class Product {
@@ -18,7 +27,9 @@ export class Product {
   /** Prix en francs CFA, toujours entiers. */
   @Column('int') price: number;
   @Column('int', { nullable: true }) oldPrice: number | null;
+  /** Avec des couleurs, toujours égal à la somme de leurs stocks. */
   @Column('int', { default: 0 }) stock: number;
+  @Column('jsonb', { default: [] }) colors: ProductColor[];
   @Column('varchar', { nullable: true }) condition: Condition | null;
   /** 0 : sans garantie. Vide : non précisée. */
   @Column('int', { nullable: true }) warrantyMonths: number | null;

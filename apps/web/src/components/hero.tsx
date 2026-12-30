@@ -4,6 +4,7 @@ import { Pause, Play } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { mainPhoto } from '@/lib/colors';
 import { money } from '@/lib/format';
 import type { Product } from '@/lib/types';
 import { Device } from './device';
@@ -17,6 +18,7 @@ export function Hero({ products }: { products: Product[] }) {
   const [held, setHeld] = useState(false);
   const count = products.length;
   const product = products[index];
+  const photo = product && mainPhoto(product);
 
   // Pas de défilement automatique pour qui a demandé moins d'animations.
   useEffect(() => { if (matchMedia('(prefers-reduced-motion: reduce)').matches) setPlaying(false); }, []);
@@ -50,8 +52,8 @@ export function Hero({ products }: { products: Product[] }) {
               </svg>
               <button type="button" onClick={() => setIndex((index + 1) % count)} aria-label="Produit suivant" className="absolute top-[4%] left-1/2 h-[23%] w-[10.5%] -translate-x-1/2 rounded-full bg-sun transition-[background,scale] hover:bg-sun-soft active:scale-95" />
               <Link key={product.id} href={`/produit/${product.slug}`} tabIndex={-1} aria-hidden className="power-on slide absolute inset-x-[21%] top-[30%] block">
-                {product.images[0]
-                  ? <Image src={product.images[0]} alt="" width={600} height={600} sizes="(min-width: 1024px) 320px, 60vw" className="aspect-square w-full rounded-2xl bg-white object-contain" />
+                {photo
+                  ? <Image src={photo} alt="" width={600} height={600} sizes="(min-width: 1024px) 320px, 60vw" className="aspect-square w-full rounded-2xl bg-white object-contain" />
                   : <Device kind={product.illustration} color={product.color} className="w-full" />}
               </Link>
             </div>

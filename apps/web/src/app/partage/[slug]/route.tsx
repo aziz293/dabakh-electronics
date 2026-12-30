@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { ImageResponse } from 'next/og';
 import sharp from 'sharp';
 import { Device } from '@/components/device';
+import { mainPhoto } from '@/lib/colors';
 import { discount, money, terms } from '@/lib/format';
 import { api, API } from '@/lib/server';
 import { site } from '@/lib/site';
@@ -12,10 +13,12 @@ const font = (name: string) => readFile(join(process.cwd(), 'assets', name));
 const png = (data: Buffer) => `data:image/png;base64,${data.toString('base64')}`;
 
 /** Photo du produit, ou son illustration, en PNG. */
-async function visual({ images, illustration, color }: ProductSheet['product']) {
-  if (images[0]) {
+async function visual(product: ProductSheet['product']) {
+  const { illustration, color } = product;
+  const main = mainPhoto(product);
+  if (main) {
     try {
-      const response = await fetch(API + images[0]);
+      const response = await fetch(API + main);
       if (response.ok) {
         const { data, info } = await sharp(Buffer.from(await response.arrayBuffer())).rotate().resize(500, 520, { fit: 'inside' }).png().toBuffer({ resolveWithObject: true });
         return { photo: true, src: png(data), width: info.width, height: info.height };

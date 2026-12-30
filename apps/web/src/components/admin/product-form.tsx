@@ -1,20 +1,26 @@
 'use client';
 
-import { ImagePlus, Plus, X } from 'lucide-react';
+import { Plus, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { request } from '@/lib/client';
 import type { Category, Product, SpecTemplates } from '@/lib/types';
 import { Field, FormError } from '../field';
+import { ColorFields, colorDrafts, colorsBody } from './color-fields';
+import { PhotoPicker } from './photo-picker';
 import { TermsFields, termsBody } from './terms-fields';
 
 export function ProductForm({ product, categories, templates }: { product?: Product; categories: Category[]; templates: SpecTemplates }) {
   const router = useRouter();
   const [images, setImages] = useState(product?.images ?? []);
+  const [colors, setColors] = useState(() => colorDrafts(product?.colors));
+  const [stock, setStock] = useState(String(product?.stock ?? 0));
   const [specs, setSpecs] = useState(() => (product?.specs ?? [{ label: '', value: '' }]).map((spec, key) => ({ ...spec, key })));
   const [categoryId, setCategoryId] = useState(product?.category.id ?? '');
   const [offer, setOffer] = useState({ condition: product?.condition ?? '', months: String(product?.warrantyMonths ?? '') });
   const [busy, setBusy] = useState('');
+  const [uploads, setUploads] = useState(0);
+  const onBusy = (change: 1 | -1) => setUploads((count) => count + change);
   const [error, setError] = useState('');
 
   const done = () => { router.push('/admin/produits'); router.refresh(); };
@@ -28,21 +34,6 @@ export function ProductForm({ product, categories, templates }: { product?: Prod
     setSpecs([...kept, ...labels.filter((label) => !known.has(label.toLowerCase())).map((label, i) => ({ label, value: '', key: next + i }))]);
   }
 
-  async function upload(files: FileList | null) {
-    if (!files?.length) return;
-    setBusy('photo');
-    setError('');
-    try {
-      for (const file of [...files].slice(0, 8 - images.length)) {
-        const body = new FormData();
-        body.append('file', file);
-        const { url } = await request<{ url: string }>('/admin/uploads', { method: 'POST', body });
-        setImages((current) => [...current, url]);
-      }
-    } catch (cause) { setError((cause as Error).message); }
-    setBusy('');
-  }
-
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
@@ -53,8 +44,8 @@ export function ProductForm({ product, categories, templates }: { product?: Prod
       await request(product ? `/admin/products/${product.id}` : '/admin/products', {
         method: product ? 'PUT' : 'POST',
         body: {
-          name: text('name'), brand: text('brand'), description: text('description'), categoryId: text('categoryId'), color: text('color'),
-          price: Number(text('price')), oldPrice: text('oldPrice') ? Number(text('oldPrice')) : null, stock: Number(text('stock')), ...termsBody(offer.condition, offer.months),
+          name: text('name'), brand: text('brand'), description: text('description'), categoryId: text('categoryId'), color: text('color') || undefined,
+          price: Number(text('price')), oldPrice: text('oldPrice') ? Number(text('oldPrice')) : null, stock: Number(stock), colors: colorsBody(colors), ...termsBody(offer.condition, offer.months),
           featured: data.has('featured'), active: data.has('active'), images,
           specs: specs.filter(({ label, value }) => label.trim() && value.trim()).map(({ label, value }) => ({ label, value })),
         },
@@ -73,17 +64,8 @@ export function ProductForm({ product, categories, templates }: { product?: Prod
     <form onSubmit={submit} className="space-y-10">
       <fieldset>
         <legend className="mb-1 font-display text-xl font-semibold">Photos</legend>
-        <p className="mb-4 text-muted">JPG, PNG ou WebP, 20 Mo maximum. Chaque photo est allégée et sa position GPS retirée. La première photo est l’image principale. Sans photo, une illustration est affichée.</p>
-        <div className="flex flex-wrap gap-3">
-          {images.map((image, i) => (
-            <div key={image} className="relative size-28 rounded-xl border border-line">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={image} alt={`Photo ${i + 1}`} className="size-full rounded-xl object-contain" />
-              <button type="button" onClick={() => setImages(images.filter((other) => other !== image))} aria-label={`Retirer la photo ${i + 1}`} className="absolute -top-2 -right-2 grid size-8 place-items-center rounded-full bg-forest text-white hover:bg-alert"><X className="size-4" /></button>
-            </div>
-          ))}
-          {images.length < 8 && <label className="grid size-28 place-items-center rounded-xl border-2 border-dashed border-line text-center text-sm text-muted hover:border-green hover:text-green has-focus-visible:border-green"><span><ImagePlus className="mx-auto mb-1 size-6" aria-hidden />{busy === 'photo' ? 'Envoi…' : 'Ajouter'}</span><input type="file" accept="image/jpeg,image/png,image/webp" multiple className="sr-only" disabled={!!busy} onChange={(event) => { upload(event.target.files); event.target.value = ''; }} /></label>}
-        </div>
+        <p className="mb-4 text-muted">JPG, PNG ou WebP, 20 Mo maximum. Chaque photo est allégée et sa position GPS retirée. La première photo est l’image principale. Sans photo, une illustration est affichée. Si le produit existe en plusieurs couleurs, mettez plutôt les photos dans « Couleurs ».</p>
+        <PhotoPicker images={images} onChange={setImages} onBusy={onBusy} />
       </fieldset>
       <fieldset className="grid gap-4 sm:grid-cols-2">
         <legend className="mb-4 font-display text-xl font-semibold">Informations</legend>
@@ -101,8 +83,11 @@ export function ProductForm({ product, categories, templates }: { product?: Prod
         <legend className="mb-4 font-display text-xl font-semibold">Prix et stock</legend>
         <Field label="Prix (F CFA)" name="price" type="number" min={1} step={1} defaultValue={product?.price} required />
         <Field label="Ancien prix" name="oldPrice" type="number" min={1} step={1} defaultValue={product?.oldPrice ?? ''} hint="À remplir pour une promotion." />
-        <Field label="Stock" name="stock" type="number" min={0} step={1} defaultValue={product?.stock ?? 0} required />
+        {colors.length
+          ? <p><span className="mb-1.5 block font-medium">Stock total</span><span className="flex min-h-12 items-center">{colors.reduce((sum, color) => sum + (Number(color.stock) || 0), 0)}, toutes couleurs</span></p>
+          : <Field label="Stock" type="number" min={0} step={1} value={stock} onChange={(event) => setStock(event.target.value)} required />}
       </fieldset>
+      <ColorFields colors={colors} onChange={setColors} onBusy={onBusy} firstStock={stock} />
       <fieldset>
         <legend className="mb-1 font-display text-xl font-semibold">Fiche technique</legend>
         <p className="mb-4 text-muted">Gardez les noms de champs proposés : ils servent à ranger la fiche et à comparer les produits. Un champ vide n’est pas affiché.</p>
@@ -123,11 +108,11 @@ export function ProductForm({ product, categories, templates }: { product?: Prod
         <legend className="mb-3 font-display text-xl font-semibold">Affichage</legend>
         <label className="flex min-h-10 items-center gap-3"><input type="checkbox" name="active" defaultChecked={product?.active ?? true} className="size-5 accent-green" />En ligne</label>
         <label className="flex min-h-10 items-center gap-3"><input type="checkbox" name="featured" defaultChecked={product?.featured} className="size-5 accent-green" />Produit vedette (défile dans la bannière de l’accueil)</label>
-        <label className="flex min-h-10 items-center gap-3"><input type="color" name="color" defaultValue={product?.color ?? '#0A5C46'} className="h-9 w-14 rounded border border-line" />Couleur de l’illustration</label>
+        {!colors.length && <label className="flex min-h-10 items-center gap-3"><input type="color" name="color" defaultValue={product?.color ?? '#0A5C46'} className="h-9 w-14 rounded border border-line" />Couleur de l’illustration</label>}
       </fieldset>
       <div>
         <FormError message={error} />
-        <div className="mt-4 flex flex-wrap gap-3"><button type="submit" disabled={!!busy} className="btn-green">{busy === 'save' ? 'Enregistrement…' : 'Enregistrer'}</button>{product && <button type="button" onClick={remove} disabled={!!busy} className="btn-line hover:border-alert! hover:text-alert!">Supprimer</button>}</div>
+        <div className="mt-4 flex flex-wrap gap-3"><button type="submit" disabled={!!busy || uploads > 0} className="btn-green">{busy === 'save' ? 'Enregistrement…' : uploads ? 'Envoi des photos…' : 'Enregistrer'}</button>{product && <button type="button" onClick={remove} disabled={!!busy} className="btn-line hover:border-alert! hover:text-alert!">Supprimer</button>}</div>
       </div>
     </form>
   );

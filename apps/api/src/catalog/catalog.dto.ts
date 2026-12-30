@@ -32,6 +32,17 @@ export class SpecDto {
   @Transform(trim) @IsString() @Length(1, 200) value: string;
 }
 
+const PHOTO = /^\/api\/uploads\/[\w-]+\.(jpg|png|webp)$/;
+
+export class ColorDto {
+  /** Absent pour une nouvelle couleur. */
+  @IsOptional() @IsUUID('4') id?: string;
+  @Transform(trim) @IsString() @Length(1, 40, { message: 'Donnez un nom à chaque couleur.' }) name: string;
+  @Matches(/^#[\da-f]{6}$/i, { message: 'Teinte invalide.' }) hex: string;
+  @IsInt({ message: 'Indiquez le stock de chaque couleur.' }) @Min(0, { message: 'Le stock ne peut pas être négatif.' }) @Max(100_000) stock: number;
+  @IsArray() @ArrayMaxSize(8, { message: '8 photos maximum par couleur.' }) @Matches(PHOTO, { each: true }) images: string[];
+}
+
 export class ProductDto {
   @Transform(trim) @IsString() @Length(2, 140, { message: 'Le nom doit contenir entre 2 et 140 caractères.' }) name: string;
   @Transform(trim) @IsString() @Length(1, 60, { message: 'Indiquez la marque.' }) brand: string;
@@ -43,7 +54,9 @@ export class ProductDto {
   @IsOptional() @IsInt() @Min(0) @Max(120) warrantyMonths?: number | null;
   @IsUUID('4', { message: 'Choisissez une catégorie.' }) categoryId: string;
   @IsArray() @ArrayMaxSize(40) @ValidateNested({ each: true }) @Type(() => SpecDto) specs: SpecDto[];
-  @IsArray() @ArrayMaxSize(8, { message: '8 photos maximum.' }) @Matches(/^\/api\/uploads\/[\w-]+\.(jpg|png|webp)$/, { each: true }) images: string[];
+  @IsArray() @ArrayMaxSize(8, { message: '8 photos maximum.' }) @Matches(PHOTO, { each: true }) images: string[];
+  /** Absent : les couleurs déjà enregistrées ne changent pas. */
+  @IsOptional() @IsArray() @ArrayMaxSize(12, { message: '12 couleurs maximum.' }) @ValidateNested({ each: true }) @Type(() => ColorDto) colors?: ColorDto[];
   @IsOptional() @IsHexColor() color?: string;
   @IsBoolean() featured: boolean;
   @IsBoolean() active: boolean;

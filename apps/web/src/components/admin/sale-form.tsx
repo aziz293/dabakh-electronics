@@ -11,7 +11,7 @@ import { receiptLink } from '@/lib/whatsapp';
 import { Field, FormError } from '../field';
 import { TermsFields, termsBody } from './terms-fields';
 
-type Item = Pick<Product, 'id' | 'name' | 'price' | 'stock' | 'condition' | 'warrantyMonths'>;
+type Item = Pick<Product, 'id' | 'name' | 'price' | 'stock' | 'condition' | 'warrantyMonths'> & { colorId?: string };
 interface Line { key: number; name: string; price: string; quantity: string; condition: string; months: string }
 
 const emptyLine = (key: number): Line => ({ key, name: '', price: '', quantity: '1', condition: '', months: '' });
@@ -36,7 +36,7 @@ export function SaleForm({ products, today }: { products: Item[]; today: string 
 
   function rename(line: Line, name: string) {
     const product = find(name);
-    change(line.key, { name, ...(product && product.id !== find(line.name)?.id && { price: String(product.price), condition: product.condition ?? '', months: String(product.warrantyMonths ?? '') }) });
+    change(line.key, { name, ...(product && product !== find(line.name) && { price: String(product.price), condition: product.condition ?? '', months: String(product.warrantyMonths ?? '') }) });
   }
 
   const total = lines.reduce((sum, { price, quantity }) => sum + (Number(price) || 0) * (Number(quantity) || 0), 0);
@@ -52,7 +52,7 @@ export function SaleForm({ products, today }: { products: Item[]; today: string 
         method: 'POST',
         body: {
           customerName: text('customerName'), phone: text('phone') || undefined, soldOn: text('soldOn'), note: text('note') || undefined,
-          items: lines.map(({ name, price, quantity, condition, months }) => ({ ...termsBody(condition, months), name, unitPrice: Number(price), quantity: Number(quantity), productId: takeStock ? find(name)?.id : undefined })),
+          items: lines.map(({ name, price, quantity, condition, months }) => ({ ...termsBody(condition, months), name, unitPrice: Number(price), quantity: Number(quantity), productId: takeStock ? find(name)?.id : undefined, colorId: takeStock ? find(name)?.colorId : undefined })),
         },
       }));
       window.scrollTo({ top: 0 });
@@ -90,7 +90,7 @@ export function SaleForm({ products, today }: { products: Item[]; today: string 
       <fieldset>
         <legend className="mb-1 font-display text-xl font-semibold">Articles</legend>
         <p className="mb-4 text-muted">Choisissez un article du catalogue ou écrivez-en un autre. Pour ajouter un numéro IMEI ou de série, écrivez-le après une virgule : « iPhone 16 128 Go, IMEI 35… ».</p>
-        <datalist id="catalogue">{products.map(({ id, name }) => <option key={id} value={name} />)}</datalist>
+        <datalist id="catalogue">{products.map(({ name }) => <option key={name} value={name} />)}</datalist>
         <ul className="space-y-4">
           {lines.map((line, i) => {
             const product = find(line.name);
