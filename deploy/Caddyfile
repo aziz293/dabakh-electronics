@@ -5,8 +5,8 @@
 		max_size 22MB
 	}
 	# Caddy remplace X-Forwarded-For par la vraie adresse du visiteur : la limite d'essais de connexion s'y fie.
-	reverse_proxy /api/* api:4000
-	reverse_proxy web:3000
+	reverse_proxy /api/* dabakh-api:4000
+	reverse_proxy dabakh-web:3000
 }
 
 www.{$DOMAIN} {

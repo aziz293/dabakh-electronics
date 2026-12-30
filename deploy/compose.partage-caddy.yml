@@ -1,0 +1,13 @@
+# Serveur dont le site existant passe déjà par un Caddy dans Docker.
+# Dabakh rejoint son réseau et n'ouvre aucun port. Voir « dabakh relier ».
+services:
+  api:
+    # Deux proxys devant l'API : le Caddy du serveur, puis celui-ci.
+    environment: { TRUST_PROXY: '2' }
+  dabakh-caddy:
+    ports: !reset []
+    volumes: !override ['./deploy/Caddyfile.partage:/etc/caddy/Caddyfile:ro']
+    networks: { default: {}, partage: { aliases: [dabakh-site] } }
+
+networks:
+  partage: { external: true, name: '${PROXY_NETWORK:?}' }

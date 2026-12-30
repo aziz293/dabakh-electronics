@@ -16,6 +16,8 @@ services:
   api:
     <<: *commun
     build: { context: ., target: api }
+    # Nom unique : Caddy peut partager un réseau avec un autre site qui a aussi un service « api ».
+    networks: { default: { aliases: [dabakh-api] } }
     depends_on: { db: { condition: service_healthy } }
     environment:
       DATABASE_URL: postgres://dabakh:${POSTGRES_PASSWORD:?}@db:5432/dabakh
@@ -33,6 +35,7 @@ services:
   web:
     <<: *commun
     build: { context: ., target: web, args: { NEXT_PUBLIC_SITE_URL: 'https://${DOMAIN:?}' } }
+    networks: { default: { aliases: [dabakh-web] } }
     depends_on: { api: { condition: service_healthy } }
     healthcheck:
       test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:3000/robots.txt').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
@@ -40,7 +43,7 @@ services:
       retries: 30
 
   # Seule porte d'entrée : certificat HTTPS automatique.
-  caddy:
+  dabakh-caddy:
     <<: *commun
     image: caddy:2
     depends_on: { web: { condition: service_healthy } }
