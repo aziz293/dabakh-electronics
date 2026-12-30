@@ -1,0 +1,9 @@
+# Serveur qui héberge déjà un autre site : Dabakh n'écoute que sur le serveur lui-même.
+# Le serveur web déjà en place reçoit les visiteurs, gère le HTTPS et transmet à ce port.
+services:
+  api:
+    # Deux proxys devant l'API : le serveur web du serveur, puis Caddy.
+    environment: { TRUST_PROXY: '2' }
+  caddy:
+    ports: !override ['127.0.0.1:${LOCAL_PORT:?}:80']
+    volumes: !override ['./deploy/Caddyfile.partage:/etc/caddy/Caddyfile:ro']

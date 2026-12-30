@@ -1,0 +1,17 @@
+{
+	auto_https off
+	servers {
+		trusted_proxies static private_ranges
+	}
+}
+
+:80 {
+	@www host www.{$DOMAIN}
+	redir @www https://{$DOMAIN}{uri} permanent
+	encode zstd gzip
+	request_body {
+		max_size 22MB
+	}
+	reverse_proxy /api/* api:4000
+	reverse_proxy web:3000
+}

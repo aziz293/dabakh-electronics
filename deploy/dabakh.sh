@@ -33,10 +33,26 @@ check_dns() {
   confirm 'Continuer quand même ? Le HTTPS ne marchera pas avant.' || exit 1
 }
 
+shared() { [ -n "$(setting LOCAL_PORT)" ]; }
+listening() { ss -ltnH "sport = :$1" | grep -q .; }
+
+# Construire le site demande de la mémoire : à court, Linux pourrait arrêter l'autre site.
+check_memory() {
+  local free
+  free=$(awk '/^(MemAvailable|SwapFree):/{sum+=$2} END{print int(sum/1024)}' /proc/meminfo)
+  [ "$free" -ge 2500 ] || confirm "Il reste $free Mo de mémoire, 2500 sont conseillés pour construire le site. Continuer quand même ?" || exit 1
+}
+
 installer() {
   [ "$(id -u)" = 0 ] || die 'Lancez cette commande en tant que root.'
+  check_memory
   if [ ! -f .env ]; then
-    local domain email password
+    local domain email password port=''
+    if listening 80 || listening 443; then
+      say 'Ce serveur héberge déjà un site : il ne sera pas modifié.'
+      port=8090
+      while listening "$port"; do port=$((port + 1)); done
+    fi
     read -rp 'Nom de domaine, sans https ni www (exemple : dabakh.com) : ' domain </dev/tty
     domain=$(echo "$domain" | tr 'A-Z' 'a-z' | sed -E 's#^https?://##; s#^www\.##; s#/.*$##; s#[[:space:]]##g')
     [[ $domain =~ ^([a-z0-9-]+\.)+[a-z]{2,}$ ]] || die 'Ce nom de domaine n’est pas valide.'
@@ -46,12 +62,13 @@ installer() {
     password=$(random 10)
     install -m 600 /dev/null .env
     printf 'DOMAIN=%s\nADMIN_EMAIL=%s\nADMIN_PASSWORD=%s\nPOSTGRES_PASSWORD=%s\nJWT_SECRET=%s\n' "$domain" "$email" "$password" "$(random 24)" "$(random 32)" > .env
+    if [ -n "$port" ]; then printf 'LOCAL_PORT=%s\nCOMPOSE_FILE=compose.yml:deploy/compose.partage.yml\n' "$port" >> .env; fi
   fi
 
-  say 'Installation de Docker et du pare-feu…'
+  say 'Installation des outils…'
   export DEBIAN_FRONTEND=noninteractive
   apt-get update -qq
-  apt-get install -y -qq ca-certificates curl git openssl cron ufw unattended-upgrades >/dev/null
+  apt-get install -y -qq ca-certificates curl git openssl cron >/dev/null
   if ! docker compose version >/dev/null 2>&1; then
     . /etc/os-release
     install -m 0755 -d /etc/apt/keyrings
@@ -62,11 +79,14 @@ installer() {
     apt-get update -qq
     apt-get install -y -qq docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin >/dev/null
   fi
-  # Le port SSH réel d'abord, pour ne jamais se couper l'accès au serveur.
-  local port
-  for port in $(sshd -T 2>/dev/null | awk '$1=="port"{print $2}' | grep . || echo 22); do ufw allow "$port/tcp" >/dev/null; done
-  ufw allow 80/tcp >/dev/null; ufw allow 443 >/dev/null
-  ufw --force enable >/dev/null
+  if ! shared; then
+    apt-get install -y -qq ufw unattended-upgrades >/dev/null
+    # Le port SSH réel d'abord, pour ne jamais se couper l'accès au serveur.
+    local ssh
+    for ssh in $(sshd -T 2>/dev/null | awk '$1=="port"{print $2}' | grep . || echo 22); do ufw allow "$ssh/tcp" >/dev/null; done
+    ufw allow 80/tcp >/dev/null; ufw allow 443 >/dev/null
+    ufw --force enable >/dev/null
+  fi
 
   start
   ln -sf "$DIR/deploy/dabakh.sh" /usr/local/bin/dabakh
@@ -74,7 +94,12 @@ installer() {
   printf 'PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin\n15 3 * * * root /usr/local/bin/dabakh sauvegarder >> /var/log/dabakh-sauvegarde.log 2>&1\n' > /etc/cron.d/dabakh
   chmod 644 /etc/cron.d/dabakh
 
-  say 'Le site est en ligne.'
+  if shared; then
+    say 'Le site tourne, mais n’est pas encore visible depuis Internet.'
+    echo "Reliez $(setting DOMAIN) à http://127.0.0.1:$(setting LOCAL_PORT) dans le serveur web déjà en place, puis activez le HTTPS (voir README, « Serveur partagé »)."
+  else
+    say 'Le site est en ligne.'
+  fi
   echo "Boutique       : https://$(setting DOMAIN)"
   echo "Administration : https://$(setting DOMAIN)/admin"
   echo "E-mail         : $(setting ADMIN_EMAIL)"

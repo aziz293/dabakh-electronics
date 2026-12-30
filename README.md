@@ -105,6 +105,24 @@ L'installation demande le domaine et l'e-mail de l'administrateur, puis met en p
 
 Les sauvegardes sont sur le même serveur : copiez-en régulièrement une ailleurs.
 
+**Serveur partagé :** si le port 80 ou 443 est déjà pris, l'installation ne touche ni au site existant ni au pare-feu. Dabakh écoute alors seulement sur `127.0.0.1:8090` (ou le port libre suivant, voir `LOCAL_PORT` dans `.env`). Il reste à relier le domaine dans le serveur web en place. Avec nginx :
+
+```nginx
+server {
+    listen 80;
+    server_name dabakh.exemple www.dabakh.exemple;
+    client_max_body_size 22m;
+    location / {
+        proxy_pass http://127.0.0.1:8090;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+```
+
+Puis le HTTPS, par exemple avec `certbot --nginx`.
+
 **Changer de domaine :** modifiez `DOMAIN` dans `.env`, puis `dabakh demarrer`. `ADMIN_EMAIL` et `ADMIN_PASSWORD` ne servent qu'à créer le compte, au premier démarrage.
 
 **Transférer le catalogue de votre ordinateur :** avec `npm run dev` lancé, `npm run exporter` crée `dabakh-catalogue.tar.gz` (produits, guides, photos ; ni commandes ni comptes).
